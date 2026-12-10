@@ -5,7 +5,7 @@
 찰나의 디자인 토큰(색·타이포그래피·둥글기·아이콘)과 공용 SwiftUI 컴포넌트를 제공한다.
 
 이 모듈은 SwiftUI 기반이며, 예외 의존은 둘뿐이다 — SwiftUI에 대응 API가 없는 시스템 동작에
-한한 UIKit(현재 유일: 드로어 닫힘 시 키보드 동시 내림), 그리고 `CHALLAAsyncImage`의 이미지
+한한 UIKit(현재 유일: 드로어 닫힘 시 키보드 동시 내림), 그리고 `CHALLAAsyncImage` · `CHALLAVectorImage`의
 로딩용 `CHALLAImageKit`(Core). Feature가 이 모듈을 가져다 쓰는 것이며, 역방향(디자인 시스템
 → Feature) 참조는 금지다 (아키텍처 규칙 5). 네트워크·디스크를 만지는 로딩 로직은 전부
 Core에 있고, 이 모듈의 뷰는 로더를 주입받아 소비만 한다.
@@ -23,6 +23,7 @@ Core에 있고, 이 모듈의 뷰는 로더를 주입받아 소비만 한다.
 | `CHALLAIcon` | 아이콘 토큰 29종 + `Size`(14~32pt — 14는 방 카드 person 실측 예외) + `image(size:color:)`. **VoiceOver에는 읽히지 않는 장식용** — 아이콘이 뜻을 가지는 자리는 호출부가 `.accessibilityLabel(_:)`을 붙인다 |
 | `CHALLAHitTarget` | HIG 최소 터치 타깃(44pt) 정책 — `minimum` + `inset(for:)` + 도형 확장 헬퍼 `expandedToHitTarget(from:)`. DS 컴포넌트로 담기 애매한 Feature의 일회성 탭 요소에도 사용 |
 | `CHALLAFontRegister` | 커스텀 폰트 등록. 앱 진입점(@main) init에서 1회 호출 |
+| `CHALLAColor.parsed(hex:)` | 서버가 정한 색(방 커버 팔레트)을 칠할 때만 쓴다. `#` 유무·대소문자 무관, 6자리 hex가 아니면 `Label.neutral` — 토큰용 `Color(hex:)`처럼 검정으로 바뀌어 오류가 묻히지 않게 한다 |
 
 ### Components
 
@@ -48,12 +49,14 @@ Core에 있고, 이 모듈의 뷰는 로더를 주입받아 소비만 한다.
 | `CHALLATooltip` | 특정 요소를 가리키는 안내 말풍선 (`init(_ message:position:arrowAlignment:)`). `position`(`.top` 기본/`.bottom`/`.leading`/`.trailing`)은 앵커 기준 툴팁이 놓이는 방향 — 화살표는 반대편 모서리에서 앵커를 가리킨다. `arrowAlignment`(`.leading` 기본/`.center`/`.trailing`)는 화살표가 모서리에 붙는 위치(모서리 끝 8 안쪽, 세로 모서리에선 leading=위). 안쪽 여백 10, radius 10, 반투명 `Background.level2` 77% + ultraThinMaterial, 글자 `.description.large.medium`. 폭은 내용만큼(최소 64), 내용 폭 256에서 줄바꿈. 말풍선과 화살표(Zeplin 원본 벡터 20×8)는 한 패스로 union — 반투명이라 따로 칠하면 겹침이 진해진다. **표시 시점·배치는 담는 쪽 책임** |
 | `CHALLAListSection` | 행들을 묶는 카드. `init(_ title:content:)` — 제목은 옵션, 배경 `Background.level1` + 둥글기 `CHALLARadius.large`, 안쪽 여백 왼쪽 24 · 오른쪽 16 · 위아래 10, 행 사이 간격·구분선 없음. 제목이 있으면 헤더 블록 44 고정(위 16 + 글자 상자 16 + 아래 12), 제목은 한 줄 고정(말줄임) |
 | `CHALLAFilmCard` | 필름 낱장 카드 (3:4 고정 비율). Variant 4종(촬영 전 dashed / 인화대기 blur / 인화완료 / 더보기 `+N`) × 순번(`slotNumber`) 옵션. `width` 지정 시 고정(홈 82·인화 카드 90), nil이면 부모 폭 채움(방 상세 그리드) — 세로는 내부 계산. `aspectRatio` 공개(placeholder 크기 계산용) |
-| `CHALLARoomCard` | 방 카드 (시안 고정 200×266). 대표 사진 + 커버 스티커 슬롯 + 딤 2겹(검정 스크림·흰 하이라이트) + 테두리 위에 제목·인원을 얹고, 하단 요소가 상태(`CHALLARoomCardVariant`)로 갈린다 — 촬영 중(카메라 "사진 찍기" 뱃지 — 장수 미표기, `onShoot`을 주면 버튼·`isPreparing`이면 스피너), 인화 대기(시계+남은 시간 그림 뱃지, 시간 문자열은 호출부 주입), 인화 완료(확인하기 버튼+테마색 글로우), `plain`(하단 요소 없음 — 커버 수정 미리보기). 사진은 로드된 `Image?`(nil이면 바닥색). 커버 스티커는 `@ViewBuilder` 슬롯 — 사진 위·딤 아래에 카드 전체 크기로 깔리고 넘친 만큼 잘린다. 스티커 도안은 DS가 갖지 않는다(서버가 내려주는 그림이라 로딩·색칠이 호출부 몫이다) — 슬롯을 생략한 생성자(`CoverSticker == EmptyView`)가 스티커 없는 자리다. 카드 전체 탭은 호출부가 Button으로 감싸고, 하단 뱃지·버튼만 자기 액션을 갖는다 (카드 탭과 다른 곳으로 가기 때문) |
+| `CHALLARoomCard` | 방 카드 (시안 고정 200×266). 대표 사진 + 커버 스티커 슬롯 + 딤 2겹(검정 스크림·흰 하이라이트) + 테두리 위에 제목·인원을 얹고, 하단 요소가 상태(`CHALLARoomCardVariant`)로 갈린다 — 촬영 중(카메라 "사진 찍기" 뱃지 — 장수 미표기, `onShoot`을 주면 버튼·`isPreparing`이면 스피너), 인화 대기(시계+남은 시간 그림 뱃지, 시간 문자열은 호출부 주입), 인화 완료(확인하기 버튼+테마색 글로우), `plain`(하단 요소 없음 — 커버 수정 미리보기). 사진은 로드된 `Image?`(nil이면 바닥색). 커버 스티커는 `@ViewBuilder` 슬롯 — 사진 위·딤 아래에 카드 전체 크기로 깔리고 넘친 만큼 잘린다. 스티커 도안은 DS가 갖지 않는다 — 호출부가 서버 도안을 `CHALLAVectorImage`로 슬롯에 넣는다 — 슬롯을 생략한 생성자(`CoverSticker == EmptyView`)가 스티커 없는 자리다. 카드 전체 탭은 호출부가 Button으로 감싸고, 하단 뱃지·버튼만 자기 액션을 갖는다 (카드 탭과 다른 곳으로 가기 때문) |
 | `CHALLAPrintCard` | 인화 완료 카드 (홈 하단 목록). 제목·인원 줄 아래 낱장 스택 — 실측 좌표·회전각 4슬롯에 `CHALLAFilmCard(width: 90)` 재사용, 낱장은 항상 선명하고 전체 장수가 4를 넘으면 마지막 슬롯만 `+N`(blur). 인화 대기 표현(칩·blur)은 2차 시안에서 상단 `CHALLARoomCard`로 이동해 `Status` 없이 완료 전용이다. 생성자 2종 — `photoURLs:`(화면용, 낱장마다 `CHALLAAsyncImage`가 로드하고 로드 전에는 빈 낱장) / `photos: [Image]`(갤러리·Preview·테스트용) |
 | `CHALLAAvatar` | 원형 아바타. `photo: Image?`(nil이면 person placeholder) + `size` 지름 (실측: 프로필 바 30 / 상세·채팅 22 / 팝오버 행 20) |
 | `CHALLAProfileBar` | 프로필 바. 아바타 입장 순 최대 9명 + `+N` 칩, 탭 시 멤버 팝오버(초대 코드 + 공유 콜백(`onShareInviteCode`) + 전체 리스트, 폭 200 · maxHeight 420 초과 시 스크롤). `popoverTooltip`을 주면 팝오버 아래 8pt에 안내 말풍선 — 띄울지는 호출부가 정한다. 열림 상태는 `isPresented` 바인딩(호출부 소유 — 드로어와 동일), 여닫이는 위쪽 기준 확대+스프링, 바 배경 흰(닫힘)↔검정(열림), 바깥 탭 닫기. 바를 화면 가로 중앙에 두는 배치 전제. `Member` 생성자 2종 — `avatarURL:`(화면용, 바가 `CHALLAAsyncImage`로 로드) / `avatar: Image?`(갤러리·Preview용) — PrintCard와 같은 구분 |
 | `CHALLAAsyncImage` | 원격 이미지 뷰. 자기 크기·배율을 측정해 `ImageLoader`로 로드(다운샘플+2단 캐시), 성공 시 페이드인. 로드는 한 장당 한 번 — URL이 바뀌거나 크기가 처음 정해질 때만 건다. 측정값은 정수 pt로 올리고(`ImageLoadSize`), 이미 실린 뒤에는 커질 때만 다시 받는다(재다운로드·캐시 분산 방지) |
 | `EnvironmentValues.challaImageLoader` | 로더 주입 통로. 기본값은 `.default` 설정의 공유 로더 — 주입 없이 동작 |
+| `CHALLAVectorImage` | 원격 SVG 도안을 한 색으로 칠하는 뷰 (방 커버 스티커). iOS가 SVG를 런타임에 디코딩하지 못해 `VectorDrawingLoader`가 도형으로 읽은 것을 `Path`로 채운다. 파일에 박힌 색은 무시하고 `color` 하나로 칠한다. 도안은 aspect fill·가운데 정렬, 받기 전·실패·URL 없음은 아무것도 그리지 않는다. 장식이라 VoiceOver에서 숨긴다 |
+| `EnvironmentValues.challaVectorDrawingLoader` | 위 뷰의 로더 주입 통로. 기본값은 앱 전체가 공유하는 로더 — 테스트·프리뷰·검수앱이 네트워크를 끊을 때만 갈아끼운다 |
 
 > **우측 여백이 행 종류마다 다르다** — 시안 안여백이 화살표 행 16, 체크·토글 행 20이다.
 > 카드는 16으로 통일하고 체크·토글 행이 각각 4를 더한다(`ListRowMetric.accessoryTrailingInset`).
@@ -165,6 +168,7 @@ AppView(store: store)
     설정 화면 첫 카드 168을 잰다 (폰트 고유 줄 높이에 밀려 카드가 부풀지 않는지)
   - `CHALLAButtonVariantTests` — 버튼 variant×role 색 매핑 전수
   - `CHALLAColorHexTests` — hex 파싱과 잘못된 입력의 검정 fallback
+  - `CHALLAColorParsedTests` — 서버 색 hex의 `#`·대소문자 허용과 잘못된 입력의 중립색 fallback
   - `CHALLAHitTargetTests` — 44pt 터치 타깃 인셋 계산
   - `CHALLAPrintCardTests` · `CHALLAProfileBarTests` — 더보기·넘침 수량(`+N`) 경계값
   - `CHALLATooltipTests` — 툴팁 패스 기하 (방향별 화살표 돌출·정렬 좌표, union 겹침 구멍, rect 경계)

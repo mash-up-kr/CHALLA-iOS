@@ -142,7 +142,7 @@
 - 색·스티커 목록은 서버(`GET /rooms/cover-options`)가 준다 — `FetchRoomCoverOptionsUseCase`. 조회에 실패하면
   "커버 옵션을 불러오지 못했어요" 토스트만 띄우고 재시도하지 않는다(뒤로 나갔다 들어오면 다시 조회).
   옵션은 편집과 무관하므로 편집이 시작돼도 취소하지 않는다.
-  스티커 그림은 앱이 갖지 않는다 — 서버 `imageURL`(SVG)을 `RoomCoverUI`의 `RoomCoverStickerView`가 도형으로 받아 선택한 색으로 칠한다. 그림 주소가 없는 선택지는 셀을 그리지 않는다
+  스티커 그림은 앱이 갖지 않는다 — 서버 `imageURL`(SVG)을 디자인 시스템의 `CHALLAVectorImage`가 도형으로 받아 선택한 색(`CHALLAColor.parsed(hex:)`)으로 칠한다. 그림 주소가 없는 선택지는 셀을 그리지 않는다
 - 사진은 카메라 버튼 → 사진첩 권한(`PhotoLibrary`) → `PhotosPicker`. 고른 사진은 `CoverImageEncoder`가
   카드 크기 여유분(400×532@3x)으로 줄여 JPEG로 인코딩한 뒤 `localImageData`에 넣고 화면에 바로 그린다.
   **업로드는 고른 즉시 한다** — `UploadRoomCoverImageUseCase`로 URL을 받아(`isUploadingPhoto`) `cover.imageURL`에 싣는다.
@@ -209,7 +209,7 @@ iOS 17에는 이를 관찰하는 API가 없다(`onScrollPhaseChange`는 iOS 18).
 
 ## 의존성
 
-- **이 모듈이 의존**: `RoomDomain` · `PhotoDomain` · `RoomCoverUI`(커버 색·스티커 매핑, 홈과 공유) · `ShootEntry`(촬영 진입 준비) ·
+- **이 모듈이 의존**: `RoomDomain` · `PhotoDomain` · `ShootEntry`(촬영 진입 준비) ·
   `PhotoLibrary`(사진첩 권한) · `CHALLAImageKit`(커버 사진 다운샘플) ·
   `ComposableArchitecture` · `CHALLADesignSystem`
 - **이 모듈에 의존**: `CHALLAApp`(조립) · `RoomDetailFeatureDemo`(데모)

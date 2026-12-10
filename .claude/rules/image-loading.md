@@ -7,6 +7,7 @@
 - SwiftUI `AsyncImage` 사용 금지 — 자체 캐시(메모리·디스크)·다운샘플링·재시도를 전부 우회한다.
 - Feature·뷰에서 이미지용 `URLSession` 직접 호출 금지. 외부 이미지 라이브러리(Kingfisher 등) 도입 금지 (#25에서 미채택 결정).
 - 뷰에서는 `CHALLAAsyncImage`(CHALLADesignSystem, #43)를 쓴다. 뷰가 아닌 곳에서 바이트가 필요하면 `ImageLoader`를 직접 쓴다.
+- 원격 SVG(한 색으로 칠하는 도안 — 방 커버 스티커)는 `CHALLAVectorImage`(#137)를 쓴다. iOS가 SVG를 런타임에 디코딩하지 못해 `CHALLAAsyncImage`로는 빈칸이 된다.
 
 ## 호출 시 지켜야 할 것
 

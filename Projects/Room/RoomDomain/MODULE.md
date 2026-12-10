@@ -54,9 +54,9 @@ import해야 해 규칙 2가 깨진다. 대신 `.live(repository:)` 팩토리가
   - 목록·상세 API가 둘 다 주는 값이라 `Room`에 들어 있다 (홈 카드와 상세가 같은 커버를 그린다)
   - `.none`은 `RoomCover?`와 비교하면 `Optional.none`으로 읽힌다 — 옵셔널 체인 뒤에서는 `RoomCover.none`으로 쓴다
 - `struct RoomCoverSticker` — 서버 스티커 한 장. `id: Int64` · `imageURL: URL?` · `color: RoomCoverColor`(칠해진 색)
-  - 그림은 서버 `imageURL`(SVG)을 `RoomCoverUI`가 도형으로 읽어 그린다 — 앱은 도안을 갖지 않는다
+  - 그림은 서버 `imageURL`(SVG)을 디자인 시스템의 `CHALLAVectorImage`가 도형으로 읽어 그린다 — 앱은 도안을 갖지 않는다
 - `struct RoomCoverColor` — 서버 색 한 칸. `id: Int64` · `name` · `hex`(서버는 `#FF1887`, preview는 `FF1887` —
-  파싱은 `RoomCoverUI`가 `#` 유무를 모두 받는다)
+  파싱은 디자인 시스템의 `CHALLAColor.parsed(hex:)`가 `#` 유무를 모두 받는다)
 
 ### Errors (`Sources/Errors/`)
 
@@ -108,7 +108,7 @@ import해야 해 규칙 2가 깨진다. 대신 `.live(repository:)` 팩토리가
   (id·상태·인원수는 서버가 채운다)
 - `struct RoomCoverOptions` — 커버 수정 화면의 선택지. `stickers: [RoomCoverStickerOption]`(id·그림 URL — 색은 없다) ·
   `colors: [RoomCoverColor]`. `empty` · `preview`(id 1…7, 레몬에이드·라즈베리·오렌지·라임·사이다·블루베리·아사이볼)
-    - 그림은 선택지의 `imageURL`(서버 SVG)이 정한다. 이 모듈은 주소만 들고 있고 그리는 일은 `RoomCoverUI`가 한다
+    - 그림은 선택지의 `imageURL`(서버 SVG)이 정한다. 이 모듈은 주소만 들고 있고 그리는 일은 디자인 시스템의 `CHALLAVectorImage`가 한다
 - `struct RoomCoverDraft` — `updateCover` 본문의 재료. `imageURL: URL?`(업로드를 마친 URL) · `stickerID: Int64?` ·
   `colorID: Int64?`. 업로드는 `UploadRoomCoverImageUseCase`가 따로 한다
 - `struct RoomBoard` — 카드 배열 하나를 `active`(촬영 중·인화 대기·미확인 인화 완료) /
