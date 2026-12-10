@@ -1,7 +1,6 @@
 import CHALLADesignSystem
 import ComposableArchitecture
 import PhotosUI
-import RoomCoverUI
 import RoomDomain
 import SwiftUI
 
@@ -131,7 +130,7 @@ public struct RoomCoverEditView: View {
             send(.colorTapped(color))
         } label: {
             Circle()
-                .fill(color.color)
+                .fill(CHALLAColor.parsed(hex: color.hex))
                 .frame(width: CoverEditMetric.chipSize, height: CoverEditMetric.chipSize)
                 .overlay {
                     Circle()
@@ -170,9 +169,9 @@ public struct RoomCoverEditView: View {
         } label: {
             CHALLAColor.Static.black
                 .overlay {
-                    RoomCoverStickerView(
+                    CHALLAVectorImage(
                         url: sticker.imageURL,
-                        color: color?.color ?? CHALLAColor.Label.neutral
+                        color: color.map { CHALLAColor.parsed(hex: $0.hex) } ?? CHALLAColor.Label.neutral
                     )
                 }
                 .frame(width: CoverEditMetric.stickerWidth, height: CoverEditMetric.stickerHeight)
@@ -247,9 +246,9 @@ private struct CoverPreviewCard: View {
 
     private func card(photo: Image?) -> some View {
         CHALLARoomCard(title: title, memberCount: memberCount, photo: photo, variant: .plain) {
-            RoomCoverStickerView(
+            CHALLAVectorImage(
                 url: cover.sticker?.imageURL,
-                color: cover.sticker?.color.color ?? .clear
+                color: cover.sticker.map { CHALLAColor.parsed(hex: $0.color.hex) } ?? .clear
             )
         }
     }

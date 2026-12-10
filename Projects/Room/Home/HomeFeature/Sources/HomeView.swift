@@ -1,6 +1,5 @@
 import CHALLADesignSystem
 import ComposableArchitecture
-import RoomCoverUI
 import RoomDomain
 import SwiftUI
 
@@ -255,7 +254,10 @@ public struct HomeView: View {
             photo: photo,
             variant: variant(for: card, now: now)
         ) {
-            RoomCoverStickerView(url: sticker?.imageURL, color: sticker?.color.color ?? .clear)
+            CHALLAVectorImage(
+                url: sticker?.imageURL,
+                color: sticker.map { CHALLAColor.parsed(hex: $0.color.hex) } ?? .clear
+            )
         }
     }
 
