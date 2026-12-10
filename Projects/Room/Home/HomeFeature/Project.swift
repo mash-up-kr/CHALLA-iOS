@@ -13,10 +13,9 @@ let project = Project(
     targets: [
         .makeModuleTarget(
             name: "HomeFeature",
-            // .shootEntry: 촬영 뱃지가 카메라 진입 준비(목록·LUT·권한)를 방 상세와 공유한다.
             // .photoDomain: 인화 완료 안내에 쓸 사진을 홈에 있는 동안 미리 받아 둔다.
             dependencies: [
-                .roomDomain, .photoDomain, .shootEntry,
+                .roomDomain, .photoDomain,
                 .composableArchitecture, .designSystem
             ]
         ),
@@ -30,7 +29,7 @@ let project = Project(
             sources: ["Tests/**"],
             // .roomDomain: 테스트가 Room 엔티티·RoomError로 리듀서 동작을 검증한다.
             dependencies: [
-                .target(name: "HomeFeature"), .roomDomain, .photoDomain, .shootEntry,
+                .target(name: "HomeFeature"), .roomDomain, .photoDomain,
                 .composableArchitecture
             ]
         )

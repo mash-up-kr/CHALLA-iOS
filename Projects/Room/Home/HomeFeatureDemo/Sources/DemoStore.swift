@@ -15,6 +15,14 @@ enum DemoStore {
     static func make(for screen: DemoScreen) -> StoreOf<HomeFeature> {
         Store(initialState: initialState(for: screen)) {
             HomeFeature()._printChanges()
+            // 실앱의 MainFeature 대신 잠시 뒤 성공으로 답한다 — 뱃지 스피너가 켜졌다 풀리는 것까지 볼 수 있다.
+            Reduce { _, action in
+                guard case .delegate(.shootRequested) = action else { return .none }
+                return .run { send in
+                    try await Task.sleep(for: .seconds(1))
+                    await send(.shootPreparationFinished(nil))
+                }
+            }
         } withDependencies: {
             CompositionRoot.registerDependencies(for: screen, into: &$0)
         }

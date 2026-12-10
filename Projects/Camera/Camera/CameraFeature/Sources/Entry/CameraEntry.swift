@@ -2,7 +2,7 @@ import ComposableArchitecture
 import PhotoDomain
 import RoomDomain
 
-/// 카메라 화면을 띄우는 데 필요한 재료 한 벌. 진입 버튼이 미리 받아 App에 넘긴다 —
+/// 카메라 화면을 띄우는 데 필요한 재료 한 벌. 띄우는 쪽(App)이 `ShootPreparation`으로 미리 받는다 —
 /// 카메라 화면은 목록을 스스로 조회하지 않기 때문이다 (`CameraFeature` MODULE.md 참고).
 public struct CameraEntry: Equatable, Sendable {
 
@@ -15,6 +15,18 @@ public struct CameraEntry: Equatable, Sendable {
         self.roomID = roomID
         self.rooms = rooms
         self.filters = filters
+    }
+}
+
+public extension CameraFeature.State {
+
+    /// 진입 재료를 그대로 옮겨 담는다. 누른 방이 선택된 채로 열린다.
+    init(entry: CameraEntry) {
+        self.init(
+            rooms: IdentifiedArray(uniqueElements: entry.rooms),
+            filters: IdentifiedArray(uniqueElements: entry.filters),
+            selectedRoomID: entry.roomID
+        )
     }
 }
 

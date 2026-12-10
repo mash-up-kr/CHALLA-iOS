@@ -16,6 +16,14 @@ enum DemoStore {
         initial.isInvitePopoverPresented = state == .invite
         return Store(initialState: initial) {
             RoomDetailFeature()._printChanges()
+            // 실앱의 MainFeature 대신 잠시 뒤 성공으로 답한다 — 버튼 로딩이 켜졌다 풀리는 것까지 볼 수 있다.
+            Reduce { _, action in
+                guard case .delegate(.shootRequested) = action else { return .none }
+                return .run { send in
+                    try await Task.sleep(for: .seconds(1))
+                    await send(.shootPreparationFinished(nil))
+                }
+            }
         } withDependencies: {
             CompositionRoot.registerDetailDependencies(for: state, into: &$0)
         }

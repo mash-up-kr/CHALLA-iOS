@@ -6,7 +6,7 @@ import RoomDomain
 /// 방 목록·필터(목록과 LUT)·카메라 권한.
 ///
 /// 하나라도 어긋나면 카메라로 넘어가지 않는다 — 반쪽짜리 화면(목록 없음·색이 안 먹는 필터)을 띄우지 않기
-/// 위해서다. 진입 버튼이 홈에도 방 상세에도 있어 두 피처가 이 한 벌을 함께 쓴다.
+/// 위해서다. 진입 버튼은 홈에도 방 상세에도 있지만, 준비는 카메라를 띄우는 App(`MainFeature`)이 한 번에 맡는다.
 public struct ShootPreparation: Sendable {
 
     private let fetchShootableRooms: FetchShootableRoomsUseCase

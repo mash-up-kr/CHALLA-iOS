@@ -1,85 +1,55 @@
 @testable import HomeFeature
 import ComposableArchitecture
-import PhotoDomain
 import RoomDomain
-import ShootEntry
 import Testing
 
-/// 촬영 뱃지를 눌렀을 때 홈이 하는 일 — 준비 중 표시, 성공하면 delegate, 실패하면 얼럿.
-/// 준비 자체(권한 순서·조회 실패 판단)는 `ShootEntry`의 테스트가 본다.
+/// 촬영 뱃지를 눌렀을 때 홈이 하는 일 — 준비 중 표시와 촬영 요청, 준비 결과에 따른 스피너 해제·얼럿.
+/// 준비는 App(`MainFeature`)이 하고, 준비 규칙은 `CameraFeature`의 `ShootPreparationTests`가 본다.
 @MainActor
 @Suite("HomeFeature 촬영 진입")
 struct HomeShootEntryTests {
 
     private nonisolated static let card = RoomCard.previewShooting
 
-    private nonisolated static let shootableRooms = [
-        ShootableRoom(id: card.id, title: "촬영 중인 방", remainedPhotoCount: 6, totalPhotoCount: 24)
-    ]
+    private static let failureAlert = AlertState<HomeFeature.Action.Alert> {
+        TextState("촬영을 시작하지 못했어요")
+    }
 
-    private nonisolated static let filters = [CameraFilter.previewFilters[0]]
-
-    private static func makeStore(
-        isPermitted: Bool = true,
-        rooms: @escaping @Sendable () async throws -> [ShootableRoom] = { shootableRooms }
-    ) -> TestStoreOf<HomeFeature> {
+    private static func makeStore(preparingRoomID: Room.ID? = nil) -> TestStoreOf<HomeFeature> {
         var state = HomeFeature.State(nickname: "찰나")
         state.cards = [card]
-
+        state.preparingShootRoomID = preparingRoomID
         return TestStore(initialState: state) {
             HomeFeature()
-        } withDependencies: {
-            // 미리 받기는 이 묶음의 관심사가 아니다 — 안내를 이미 본 것으로 고정해 프리페치가 돌지 않게 한다.
-            $0.shouldShowPrintNoticeUseCase.run = { _ in false }
-            $0.fetchShootableRoomsUseCase.run = rooms
-            $0.fetchCameraFiltersUseCase.run = { filters }
-            $0.prepareCameraFiltersUseCase.run = { _ in }
-            $0.requestCameraPermissionUseCase.run = { isPermitted }
         }
     }
 
-    @Test("목록과 권한이 모두 갖춰지면 카메라 진입을 요청한다")
-    func requestsCameraWhenReady() async {
+    @Test("촬영 뱃지를 누르면 그 카드를 준비 중으로 바꾸고 App에 촬영을 요청한다")
+    func requestsShootOnTap() async {
         let store = Self.makeStore()
 
         await store.send(.view(.shootButtonTapped(Self.card.id))) {
             $0.preparingShootRoomID = Self.card.id
         }
-
-        await store.receive(\.shootPreparationResponse.success) {
-            $0.preparingShootRoomID = nil
-        }
-        // delegate는 App에 알리기만 하고 State를 바꾸지 않는다.
-        await store.receive(\.delegate.cameraRequested)
+        await store.receive(\.delegate.shootRequested, Self.card.id)
     }
 
-    @Test("권한을 거절하면 카메라로 넘어가지 않고 설정 안내 얼럿을 띄운다")
-    func blocksWhenPermissionDenied() async {
-        let store = Self.makeStore(isPermitted: false)
+    @Test("준비가 끝나면 뱃지의 스피너를 푼다")
+    func clearsSpinnerWhenFinished() async {
+        let store = Self.makeStore(preparingRoomID: Self.card.id)
 
-        await store.send(.view(.shootButtonTapped(Self.card.id))) {
-            $0.preparingShootRoomID = Self.card.id
-        }
-        await store.receive(\.shootPreparationResponse.failure) {
+        await store.send(.shootPreparationFinished(nil)) {
             $0.preparingShootRoomID = nil
-            $0.destination = .alert(
-                ShootPreparationError.cameraPermissionDenied.alert(openSettings: .openSettingsTapped)
-            )
         }
     }
 
-    @Test("목록 조회에 실패하면 카메라로 넘어가지 않고 실패 문구를 그대로 알린다")
-    func blocksWhenLoadFails() async {
-        let store = Self.makeStore(rooms: { throw RoomError.network })
+    @Test("준비가 실패하면 스피너를 풀고 실려 온 얼럿을 띄운다")
+    func showsAlertWhenFailed() async {
+        let store = Self.makeStore(preparingRoomID: Self.card.id)
 
-        await store.send(.view(.shootButtonTapped(Self.card.id))) {
-            $0.preparingShootRoomID = Self.card.id
-        }
-
-        let failure = ShootPreparationError.loadFailed(message: RoomError.network.userMessage)
-        await store.receive(\.shootPreparationResponse.failure) {
+        await store.send(.shootPreparationFinished(Self.failureAlert)) {
             $0.preparingShootRoomID = nil
-            $0.destination = .alert(failure.alert(openSettings: .openSettingsTapped))
+            $0.destination = .alert(Self.failureAlert)
         }
     }
 

@@ -1,11 +1,10 @@
-@testable import ShootEntry
+@testable import CameraFeature
 import ComposableArchitecture
 import PhotoDomain
 import RoomDomain
 import Testing
 
 /// 촬영 진입 준비 — 목록·LUT·권한이 모두 갖춰져야 카메라로 넘어간다.
-/// 화면이 없는 순수 로직이라 시뮬레이터 없이 돈다.
 @Suite("ShootPreparation 촬영 진입 준비")
 struct ShootPreparationTests {
 

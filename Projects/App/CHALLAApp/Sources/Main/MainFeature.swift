@@ -7,7 +7,6 @@ import PhotoDetailFeature
 import PhotoDomain
 import RoomDetailFeature
 import RoomDomain
-import ShootEntry
 import UserDomain
 
 /// 로그인 뒤 화면 전부를 맡는 리듀서 — 홈이 항상 맨 아래에 있고, 그 위로 화면을 쌓고(push) 뺀다(pop).
@@ -46,6 +45,8 @@ public struct MainFeature {
         public var path = StackState<Path.State>()
         /// 스택과 무관하게 덮는 카메라. 닫으면 열었던 화면(홈·방 상세)이 그대로 드러난다.
         @Presents public var camera: CameraFeature.State?
+        /// 촬영 준비를 맡긴 화면. 준비 중일 때만 있다.
+        var shootRequester: ShootRequester?
 
         /// `cards`는 옛 enum 화면(설정·프로필 편집)에서 돌아올 때 직전 목록을 시딩하는 값 —
         /// 재조회가 끝나기 전에도 홈이 비어 보이지 않게 한다. 단계 4가 끝나면 쓸 곳이 없다.
@@ -72,6 +73,7 @@ public struct MainFeature {
         /// 스택 안 화면들의 Action 통로. push·popFrom·각 화면의 Action(`.element(id:action:)`)이 전부 여기로 온다.
         case path(StackActionOf<Path>)
         case camera(PresentationAction<CameraFeature.Action>)
+        case shootPreparationResponse(Result<CameraEntry, ShootPreparationError>)
         /// 화면 밖(참여 토스트)에서 방을 열어 달라는 요청. 쌓인 화면을 비우고 그 방 상세를 쌓는다.
         /// 촬영 중이면 무시한다 — 찍고 있던 것이 사라진다.
         case roomOpenRequested(Room)
@@ -108,11 +110,8 @@ public struct MainFeature {
                 state.path.append(.roomDetail(RoomDetailFeature.State(room: card.room)))
                 return .none
 
-            // 진입 버튼이 방·필터·권한을 모두 갖춘 뒤에만 오는 요청이라 바로 띄운다.
-            case let .home(.delegate(.cameraRequested(entry))):
-                guard state.camera == nil else { return .none }
-                state.camera = CameraFeature.State(entry: entry)
-                return .none
+            case let .home(.delegate(.shootRequested(roomID))):
+                return requestShoot(roomID: roomID, from: .home, &state)
 
             // 초대 링크는 어느 화면에 있었든 홈에서 입장을 잇는다 — 카메라가 덮고 있으면 홈이 보이지 않는다.
             case .home(.inviteCodeReceived):
@@ -145,10 +144,13 @@ public struct MainFeature {
                 ))
                 return .none
 
-            case let .path(.element(id: _, action: .roomDetail(.delegate(.cameraRequested(entry))))):
-                guard state.camera == nil else { return .none }
-                state.camera = CameraFeature.State(entry: entry)
-                return .none
+            case let .path(.element(id: id, action: .roomDetail(.delegate(.shootRequested(roomID))))):
+                return requestShoot(roomID: roomID, from: .roomDetail(id), &state)
+
+            // MARK: - 촬영 준비
+
+            case let .shootPreparationResponse(result):
+                return finishShootPreparation(result, &state)
 
             // MARK: - 카메라에서
 
@@ -261,6 +263,10 @@ public struct MainFeature {
         .ifLet(\.$camera, action: \.camera) {
             CameraFeature()
         }
+        // 스택이 바뀐 뒤의 상태를 봐야 해서 맨 끝에 둔다 — popFrom은 `.forEach`가 원소를 뺀다.
+        Reduce { state, _ in
+            cancelShootIfRequesterLeft(&state)
+        }
     }
 }
 
@@ -328,19 +334,6 @@ extension MainFeature.State {
 }
 
 // MARK: - 자식 State 조립
-
-extension CameraFeature.State {
-
-    /// 방·필터 목록은 진입 버튼(홈의 촬영 뱃지 · 방 상세의 사진 찍기)이 미리 받아 둔 것을 그대로 옮겨 담는다 —
-    /// 카메라 화면은 목록을 스스로 조회하지 않는다.
-    init(entry: CameraEntry) {
-        self.init(
-            rooms: IdentifiedArray(uniqueElements: entry.rooms),
-            filters: IdentifiedArray(uniqueElements: entry.filters),
-            selectedRoomID: entry.roomID
-        )
-    }
-}
 
 extension MainFeature {
 

@@ -2,7 +2,6 @@ import ComposableArchitecture
 import Foundation
 import PhotoDomain
 import RoomDomain
-import ShootEntry
 
 /// 방 상세 화면. 홈에서 받은 `Room`으로 제목·그리드를 즉시 그리고,
 /// 초대 코드·참여자는 진입 후 조회해 채운다. 처음 들어온 기기면 초대 코드 팝오버를
@@ -78,7 +77,8 @@ public struct RoomDetailFeature {
         case binding(BindingAction<State>)
         case detailResponse(Result<RoomDetail, RoomError>)
         case photosResponse(Result<[Photo], PhotoError>)
-        case shootPreparationResponse(Result<CameraEntry, ShootPreparationError>)
+        /// App의 촬영 준비가 끝났다. 실패면 띄울 얼럿이 실려 온다 — 문구는 App이 홈·방 상세 공통으로 만든다.
+        case shootPreparationFinished(AlertState<Alert>?)
         /// 인화 완료 예정 시각에 도달 — 서버가 상태를 바꿨는지 확인할 차례.
         case printCompletionReached
         case newestPhotoHighlightElapsed
@@ -127,8 +127,8 @@ public struct RoomDetailFeature {
         public enum Delegate: Equatable, Sendable {
             case closeTapped
             case settingsTapped
-            /// 촬영 준비가 끝났다 — 목록·권한이 모두 갖춰졌으니 카메라 화면을 띄우면 된다.
-            case cameraRequested(CameraEntry)
+            /// 사진 찍기를 눌렀다 — App이 촬영 준비를 하고 성공하면 이 방을 고른 채로 카메라를 띄운다.
+            case shootRequested(Room.ID)
             case chatTapped
             /// 사진 상세를 연다. App이 `PhotoDetailFeature`를 조립한다 (규칙 3).
             case photoTapped(Photo.ID)
@@ -297,19 +297,17 @@ public struct RoomDetailFeature {
 
             // MARK: 촬영 진입
 
-            // 준비가 끝나야 카메라로 넘어간다 — 홈의 촬영 뱃지와 같은 준비를 같은 코드로 한다.
+            // 준비는 App이 한다. 준비 중 재탭은 여기서 막는다.
             case .view(.shootButtonTapped):
                 guard !state.isPreparingShoot else { return .none }
                 state.isPreparingShoot = true
-                return prepareShoot(roomID: state.room.id)
+                return .send(.delegate(.shootRequested(state.room.id)))
 
-            case let .shootPreparationResponse(.success(entry)):
+            case let .shootPreparationFinished(alert):
                 state.isPreparingShoot = false
-                return .send(.delegate(.cameraRequested(entry)))
-
-            case let .shootPreparationResponse(.failure(error)):
-                state.isPreparingShoot = false
-                state.alert = error.alert(openSettings: .openSettingsTapped)
+                if let alert {
+                    state.alert = alert
+                }
                 return .none
 
             case .alert(.presented(.openSettingsTapped)):
@@ -355,7 +353,7 @@ public struct RoomDetailFeature {
     }
 
     enum CancelID {
-        case detail, quietDetailRefresh, photos, toast, printRefresh, prepareShoot, inviteGuide, printNotice,
+        case detail, quietDetailRefresh, photos, toast, printRefresh, inviteGuide, printNotice,
              downloadAll, highlight
     }
 
@@ -419,18 +417,6 @@ private extension RoomDetailFeature {
             await send(.newestPhotoHighlightElapsed)
         }
         .cancellable(id: CancelID.highlight, cancelInFlight: true)
-    }
-
-    /// 촬영에 필요한 것(목록·LUT·권한)은 `ShootEntry`가 받아 온다 — 홈의 촬영 뱃지와 같은 준비다.
-    /// 의존성 해석은 이펙트 바깥에서 끝낸다 (`ShootPreparation()`).
-    func prepareShoot(roomID: Room.ID) -> Effect<Action> {
-        let preparation = ShootPreparation()
-
-        return .run { send in
-            let result = try await preparation.run(roomID: roomID)
-            await send(.shootPreparationResponse(result))
-        }
-        .cancellable(id: CancelID.prepareShoot, cancelInFlight: true)
     }
 
     /// 실패해도 얼럿을 띄우지 않는다 — 배경에서 도는 조회라 사용자가 부른 적이 없다.

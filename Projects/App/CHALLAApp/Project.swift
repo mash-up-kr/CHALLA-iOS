@@ -49,7 +49,7 @@ let project = Project.makeAppProject(
         .settingFeature, .settingData, .settingDomain,
         .notificationData, .notificationDomain,
         .homeFeature, .roomDetailFeature, .roomData, .roomDomain,
-        .cameraFeature, .shootEntry, .photoData, .photoDomain,
+        .cameraFeature, .photoData, .photoDomain,
         .photoDetailFeature, .photoLibrary,
         .chatRoomFeature, .chatData, .chatDomain,
         .network, .keychain,

@@ -39,6 +39,12 @@ enum CompositionRoot {
             : InMemoryCameraOnboardingRepository(hasSeen: true)
         values.shouldShowCameraCoachMarkUseCase = .live(repository: onboarding)
         values.markCameraCoachMarkSeenUseCase = .live(repository: onboarding)
+        values.requestCameraPermissionUseCase = .live(permission: SystemCameraPermissionProvider())
+    }
+
+    /// 실앱의 진입 버튼이 넘기는 방. 데모는 첫 방을 누른 것으로 친다.
+    static func tappedRoomID(for scenario: DemoScenario) -> Room.ID {
+        cards(for: scenario)[0].id
     }
 
     private static let sharedOnboarding = InMemoryCameraOnboardingRepository()

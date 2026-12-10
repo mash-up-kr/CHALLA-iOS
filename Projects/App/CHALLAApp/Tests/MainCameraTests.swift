@@ -6,12 +6,11 @@ import HomeFeature
 import PhotoDomain
 import RoomDetailFeature
 import RoomDomain
-import ShootEntry
 import Testing
 import UserDomain
 
 /// `@MainActor` 밖에 둔다 — `withDependencies`에 넘기는 `@Sendable` 클로저가 액터 경계를 넘어 읽는다.
-private enum CameraFixture {
+enum CameraFixture {
     static let profile = UserProfile(
         id: 1,
         nickname: "찰나",
@@ -25,8 +24,6 @@ private enum CameraFixture {
         ShootableRoom(id: 99, title: "강릉 여행", remainedPhotoCount: 3, totalPhotoCount: 24),
         ShootableRoom(id: card.id, title: card.room.title, remainedPhotoCount: 6, totalPhotoCount: 24)
     ]
-    static let entry = CameraEntry(roomID: card.id, rooms: shootableRooms, filters: CameraFilter.previewFilters)
-
     static let camera = CameraFeature.State(
         rooms: IdentifiedArray(uniqueElements: shootableRooms),
         filters: IdentifiedArray(uniqueElements: CameraFilter.previewFilters),
@@ -37,6 +34,7 @@ private enum CameraFixture {
 extension CameraFixture {
 
     /// 방 상세 재조회는 `CancellationError`로 응답 없이 끝낸다 — 응답 처리는 RoomDetailFeature 테스트의 몫.
+    /// 촬영 준비는 기본으로 성공한다 — 어긋나는 조건은 테스트가 `store.dependencies`로 갈아끼운다.
     @MainActor
     static func store(initialState: MainFeature.State) -> TestStoreOf<MainFeature> {
         TestStore(initialState: initialState) {
@@ -46,6 +44,10 @@ extension CameraFixture {
             $0.fetchRoomsUseCase = FetchRoomsUseCase(run: { [CameraFixture.card] })
             $0.fetchRoomDetailUseCase = FetchRoomDetailUseCase(run: { _ in throw CancellationError() })
             $0.fetchRoomPhotosUseCase = FetchRoomPhotosUseCase(run: { _ in throw CancellationError() })
+            $0.fetchShootableRoomsUseCase = FetchShootableRoomsUseCase(run: { CameraFixture.shootableRooms })
+            $0.fetchCameraFiltersUseCase = FetchCameraFiltersUseCase(run: { CameraFilter.previewFilters })
+            $0.prepareCameraFiltersUseCase = PrepareCameraFiltersUseCase(run: { _ in })
+            $0.requestCameraPermissionUseCase = RequestCameraPermissionUseCase(run: { true })
         }
     }
 
@@ -88,54 +90,17 @@ private func isRoomDetailTask(id: StackElementID) -> (MainFeature.Action) -> Boo
 }
 
 /// 카메라는 스택 밖에서 덮는 화면(`@Presents`) — 닫히면 열었던 화면이 그대로 드러나고 다시 조회한다.
+/// 여는 흐름(촬영 준비)은 `MainShootEntryTests`가 본다.
 ///
 /// fullScreenCover는 아래 뷰의 `.task`를 다시 돌리지 않으므로 리듀서가 대신 보내는 `.view(.task)`를 `receive`로 확인한다.
 @MainActor
-@Suite("MainFeature — 카메라 열기·닫기")
+@Suite("MainFeature — 카메라 닫기·촬영 완료")
 struct MainCameraTests {
 
     private static let closeRequested = MainFeature.Action.camera(.presented(.delegate(.closeRequested)))
 
     private static func captureFinished(_ roomID: Room.ID) -> MainFeature.Action {
         .camera(.presented(.delegate(.captureFinished(roomID: roomID))))
-    }
-
-    // MARK: - 열기
-
-    @Test("홈에서 촬영 준비가 끝나면 진입 재료의 방·필터·선택 방으로 카메라를 띄운다 — 스택은 그대로")
-    func opensCameraFromHome() async {
-        let store = CameraFixture.store(initialState: CameraFixture.homeState())
-
-        await store.send(.home(.delegate(.cameraRequested(CameraFixture.entry)))) {
-            $0.camera = CameraFixture.camera
-        }
-        #expect(store.state.camera?.selectedRoomID == CameraFixture.card.id)
-    }
-
-    @Test("방 상세에서 촬영 준비가 끝나면 카메라를 띄우고 방 상세는 스택에 남는다")
-    func opensCameraFromRoomDetail() async throws {
-        let store = CameraFixture.store(initialState: CameraFixture.roomDetailState())
-        let detailID = try #require(store.state.path.ids.first)
-
-        await store.send(.path(.element(id: detailID, action: .roomDetail(.delegate(.cameraRequested(CameraFixture.entry)))))) {
-            $0.camera = CameraFixture.camera
-        }
-        #expect(store.state.path.ids == [detailID])
-    }
-
-    /// 다른 진입 재료로 덮어쓰면 찍고 있던 방·필터 선택이 사라진다.
-    @Test("카메라가 이미 떠 있으면 홈·방 상세의 촬영 요청을 무시한다")
-    func ignoresCameraRequestWhilePresented() async throws {
-        let store = CameraFixture.store(initialState: CameraFixture.roomDetailState(cameraPresented: true))
-        let detailID = try #require(store.state.path.ids.first)
-        let otherEntry = CameraEntry(
-            roomID: CameraFixture.otherCard.id,
-            rooms: [ShootableRoom(id: CameraFixture.otherCard.id, title: "다른 방", remainedPhotoCount: 1, totalPhotoCount: 24)],
-            filters: []
-        )
-
-        await store.send(.home(.delegate(.cameraRequested(otherEntry))))
-        await store.send(.path(.element(id: detailID, action: .roomDetail(.delegate(.cameraRequested(otherEntry))))))
     }
 
     // MARK: - 닫기
