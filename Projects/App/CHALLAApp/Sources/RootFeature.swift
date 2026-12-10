@@ -60,6 +60,11 @@ public struct RootFeature {
             Set(subscribableRooms.map(\.id))
         }
 
+        var isCameraPresented: Bool {
+            guard case let .main(main) = app else { return false }
+            return main.camera != nil
+        }
+
         public init() {}
     }
 

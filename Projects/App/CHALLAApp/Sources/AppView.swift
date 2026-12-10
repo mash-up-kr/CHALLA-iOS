@@ -15,13 +15,9 @@ import UIKit
 /// 그 전환 애니메이션은 `ScreenTransitionCoordinator`가 화면 관계에 맞춰 재현한다 —
 /// 네비게이션 관계면 push/pop 슬라이드, 나머지는 페이드.
 /// `SettingView`는 자기 `NavigationStack`을 소유해 아직 `.main` 안으로 push하지 못한다 (단계 4).
-///
-/// `modalOverlay`는 모달(카메라) 위에도 떠야 하는 것 — fullScreenCover는 이 뷰 계층 위에
-/// 따로 떠서, 바깥에서 건 overlay가 가려진다.
-public struct AppView<ModalOverlay: View>: View {
+public struct AppView: View {
 
     @Bindable private var store: StoreOf<AppFeature>
-    private let modalOverlay: ModalOverlay
 
     /// 화면 전이 방향(push/pop/replace)을 modifier가 애니메이션 시점에 읽을 수 있게 보관한다.
     @State private var transitionCoordinator = ScreenTransitionCoordinator()
@@ -40,9 +36,8 @@ public struct AppView<ModalOverlay: View>: View {
     /// 초기화돼서, 거기 두면 `prepareDependencies`가 깔리기 전에 저장소를 구독한다.
     @SharedReader(.appTheme) private var theme: AppTheme
 
-    public init(store: StoreOf<AppFeature>, @ViewBuilder modalOverlay: () -> ModalOverlay) {
+    public init(store: StoreOf<AppFeature>) {
         self.store = store
-        self.modalOverlay = modalOverlay()
     }
 
     public var body: some View {
@@ -145,7 +140,7 @@ public struct AppView<ModalOverlay: View>: View {
             case .main:
                 // 홈 + 그 위에 쌓인 화면들(방 상세·사진 상세·채팅). 안에서의 전환은 NavigationStack이 맡는다.
                 if let mainStore = store.scope(state: \.main, action: \.main) {
-                    MainView(store: mainStore) { modalOverlay }
+                    MainView(store: mainStore)
                         .screenLayer(.main, coordinator: transitionCoordinator)
                 }
 

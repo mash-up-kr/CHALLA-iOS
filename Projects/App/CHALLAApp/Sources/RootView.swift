@@ -13,32 +13,13 @@ public struct RootView: View {
     }
 
     public var body: some View {
-        // 카메라(fullScreenCover)는 이 계층 위에 따로 떠서 아래 overlay를 가린다 — 그 위에도 같은 토스트를 얹는다.
-        AppView(store: store.scope(state: \.app, action: \.app)) {
-            joinToast
-        }
-        .overlay(alignment: .top) { joinToast }
-    }
-
-    private var joinToast: some View {
-        ZStack {
-            if let joined = store.joinToast {
-                Button {
-                    store.send(.toastTapped)
-                } label: {
-                    RoomJoinToastView(joined: joined)
+        AppView(store: store.scope(state: \.app, action: \.app))
+            .overlay(alignment: .top) {
+                // 카메라 cover가 이 overlay를 가려 cover 안의 토스트가 대신 뜸 — 둘 다 그리면 VoiceOver 안내가 겹침
+                if !store.isCameraPresented {
+                    JoinToastOverlay(store: store)
                 }
-                .buttonStyle(.plain)
-                .padding(.top, Metric.topInset)
-                .transition(.move(edge: .top).combined(with: .opacity))
             }
-        }
-        .animation(.easeInOut(duration: Metric.animationDuration), value: store.joinToast)
+            .environment(\.joinToastStore, store)
     }
-}
-
-private enum Metric {
-    /// 상태 표시줄 아래 여백. TODO: 시안 대조 전 임시값.
-    static let topInset: CGFloat = 8
-    static let animationDuration: TimeInterval = 0.25
 }
