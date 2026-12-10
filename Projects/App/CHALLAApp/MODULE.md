@@ -73,7 +73,6 @@
     스택의 방 상세는 한 장뿐이라는 전제를 지킨다.
   - 촬영 중에는 참여 토스트의 방 열기(`roomOpenRequested`)를 무시한다. 초대 링크는 카메라를 닫고 홈에서 입장을 잇는다.
   - 참여 토스트는 카메라 cover 안에도 얹어 카메라 위에서도 보인다 (아래 "RootFeature · RootView" 절).
-    카메라 프리뷰용 `@Dependency(\.cameraSession)`은 `MainView`가 읽는다.
 - 화면 하나를 스택에 추가하는 순서: `Path`에 case 1줄 → `MainView` destination 1줄 → 여는 delegate를 `MainFeature`에서
   `append` → `AppFeature`의 다리 case 삭제 → 옛 enum case·포장 struct 삭제.
 

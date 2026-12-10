@@ -83,7 +83,7 @@ Projects/
 │  ├─ CameraFeature                  (모듈) 셔터 · 플래시 · 전후면 · 장수 카운트
 │  │                                        ├ 장수 제한   → RoomDomain
 │  │                                        ├ 업로드 큐   → PhotoData (PhotoDomain UseCase 경유)
-│  │                                        └ 촬영 장치   → Core/Camera
+│  │                                        └ 촬영 장치   → Core/CameraCapture
 │  └─ ShootEntry                     (모듈) 촬영 진입 준비 — 목록 · LUT · 권한을 갖춰 CameraEntry로
 │                                          └ 홈 · 방 상세의 진입 버튼이 함께 쓴다 (비-Feature 공용)
 │
@@ -110,7 +110,7 @@ Projects/
 │  │                                        URLSession·ImageIO만 사용, CHALLANetwork와 무관
 │  │                                        → 상세: 모듈 MODULE.md · 도해: docs/imagekit-map.html
 │  ├─ PhotoLibrary                   (모듈) 사진첩 권한 조회·요청 (PHPhotoLibrary 래핑)
-│  ├─ Camera                         (모듈) AVFoundation 래핑
+│  ├─ CameraCapture                  (모듈) 카메라 세션 (AVCaptureSession 래핑) · 프리뷰 프레임 · 촬영 (#137)
 │  ├─ FileStorage                    (모듈) 임시 파일 · 캐시 (이미지 캐시는 CHALLAImageKit이 자체 보유)
 │  ├─ Logger                         (모듈) os.log 래핑 — Core여도 전 레이어 공용
 │  └─ Share                          (모듈) iOS 공유하기
@@ -224,7 +224,7 @@ camera.capture()                   // 하드웨어 작동 · 파일 생성
 | 레이어 | 성격 | import 가능 대상 | 소속 모듈 |
 | :-- | :-- | :-- | :-- |
 | Shared | 순수 코드 · 사이드 이펙트 ✕ · `import Foundation`만 | 없음 | HGFoundation · HGResources |
-| Core | OS/디바이스 접점 · 사이드 이펙트 있음 | Shared | Keychain · PhotoLibrary · Camera · FileStorage · Logger · Share |
+| Core | OS/디바이스 접점 · 사이드 이펙트 있음 | Shared | Keychain · PhotoLibrary · CameraCapture · FileStorage · Logger · Share |
 | Network | 서버 접점 · **Data 전용** | Core · Shared | CHALLANetwork |
 
 - **Core와 Shared는 둘 다 전 레이어 공용**이다(규칙 4). 차이는 접근 범위가 아니라 코드 성격.
@@ -261,16 +261,16 @@ camera.capture()                   // 하드웨어 작동 · 파일 생성
    여러 Feature가 같은 방식으로 그려야 하는 UI는 이런 공용 모듈을 만들지 말고 디자인 시스템에 둔다 —
    서버 커버 스티커·색은 `CHALLAVectorImage` · `CHALLAColor.parsed(hex:)`로 옮겼다 (#137).
 
-4. **CameraSession — Feature를 의존하는 조립 보조 모듈**
-   `AVCaptureSession`은 Equatable·Sendable이 아니라 TCA State에 담을 수 없다. 리듀서와
-   프리뷰가 같은 세션 인스턴스를 봐야 해서 조립 지점이 직접 넘겨주고, 그 배선이 `CHALLAApp`과
-   `CameraFeatureDemo`에서 똑같아 `CameraSession` 모듈로 모았다 (`CameraSession/MODULE.md`).
-   대가로 두 가지가 규칙에서 벗어난다 — `CameraSession`(비-Feature)이 `CameraFeature`를
-   import 하고, `MainView`가 `@Dependency(\.cameraSession)`을 Reducer가 아닌 View에서 읽는다.
+4. **카메라 세션 — TCA State에 담을 수 없는 OS 자원**
+   `AVCaptureSession`은 Equatable·Sendable이 아니라 State에 담을 수 없는데, 촬영(리듀서)과 프리뷰(뷰)가
+   같은 인스턴스를 봐야 한다. 세션은 Core `CameraCapture`에 두고 `\.cameraCaptureSession`(liveValue 하나)으로
+   꺼내며, 촬영은 `CameraFeature`의 `CameraCaptureClient` 뒤에 숨겨 TestStore에서 갈아끼운다.
+   예전에는 조립 보조 모듈(`CameraSession`)이 `CameraFeature`를 감싸 앱과 데모에 같은 배선을 나눠 줬다 (#137에서 해체).
 
-   **따라 쓰지 말 것.** 이 우회는 TCA State에 담을 수 없는 OS 자원을 실앱과 데모앱이 똑같이
-   배선해야 할 때만 허용한다. Feature끼리 잇는 용도로 쓰면 규칙 3 위반이다.
-   같은 형태가 두 번째로 필요해지면 그때 규칙으로 승격할지 논의한다.
+   대가로 한 곳이 TCA 규칙에서 벗어난다 — `CameraFeature`의 `LiveCameraPreview`가 뷰에서
+   `@Dependency(\.cameraCaptureSession)`을 읽고, 세션 시작·정지·전환·배율·프리뷰 LUT를 Effect가 아니라
+   뷰 생명주기(`.task` · `.onChange` · `.onDisappear`)에서 직접 건다. 프리뷰 렌더러가 세션 인스턴스를 쥐어야 해서다.
+   **따라 쓰지 말 것.** State에 담을 수 없는 OS 자원을 뷰가 직접 물어야 할 때만 허용한다.
 
 ---
 
