@@ -23,6 +23,9 @@ struct RootView: View {
                     NavigationLink("AsyncImage") {
                         AsyncImageGallery()
                     }
+                    NavigationLink("Vector Image") {
+                        VectorImageGallery()
+                    }
                     NavigationLink("TextField") {
                         TextFieldGallery()
                     }

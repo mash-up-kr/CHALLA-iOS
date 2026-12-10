@@ -7,5 +7,5 @@ let project = Project.makeAppProject(
     bundleId: "com.challa.designsystem",
     marketingVersion: "1.0.0",
     buildNumber: "3",
-    dependencies: [.designSystem]
+    dependencies: [.designSystem, .imageKit] // .imageKit: Vector Image 검수 화면이 샘플 도안 로더를 주입한다
 )

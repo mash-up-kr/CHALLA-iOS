@@ -17,7 +17,7 @@ import SwiftUI
 /// CHALLARoomCard(title: "친구들과 유럽 여행", memberCount: 5, photo: photo,
 ///                variant: .printWaiting(remainingTime: "2:15:32"))
 /// CHALLARoomCard(title: "친구들과 유럽 여행", memberCount: 12, photo: nil, variant: .plain) {
-///     RoomCoverStickerView(url: sticker.imageURL, color: CHALLAColor.Primary.green)
+///     CHALLAVectorImage(url: sticker.imageURL, color: CHALLAColor.parsed(hex: sticker.color.hex))
 /// }
 /// ```
 /// 방 카드 하단 요소. 카드가 제네릭(스티커 슬롯)이라 안에 두면 `CHALLARoomCard<A>.Variant`와
