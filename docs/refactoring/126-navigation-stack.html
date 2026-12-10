@@ -705,9 +705,11 @@ case let .home(.delegate(.cameraRequested(entry))):
     CameraView(store: cameraStore) {
         LiveCameraPreview(session: cameraSession, store: cameraStore)
     }
-    .overlay(alignment: .top) { cameraOverlay }   // 참여 토스트
+    .overlay(alignment: .top) {                  // 참여 토스트
+        if let joinToastStore { JoinToastOverlay(store: joinToastStore) }
+    }
 }</code></pre>
-    <p>프리뷰용 <code>@Dependency(\.cameraSession)</code>도 AppView에서 MainView로 옮겼다. fullScreenCover는 뷰 계층 위에 따로 떠서 RootView의 토스트 overlay를 가리므로, 같은 토스트를 <code>RootView → AppView → MainView</code>로 넘겨 커버 안에도 얹는다.</p>
+    <p>프리뷰용 <code>@Dependency(\.cameraSession)</code>도 AppView에서 MainView로 옮겼다. fullScreenCover는 RootView 위에 따로 떠서 토스트 overlay를 가리므로, MainView가 카메라 cover 안에도 같은 토스트(<code>JoinToastOverlay</code>)를 얹는다. store는 RootView가 환경값(<code>joinToastStore</code>)으로 내려 주고, 카메라가 떠 있는 동안 루트 쪽 토스트는 그리지 않는다 (둘 다 그리면 토스트의 <code>onAppear</code> VoiceOver 안내가 겹친다). 처음엔 토스트 뷰를 <code>RootView → AppView → MainView</code>로 제네릭 인자로 넘겼는데 리뷰에서 바꿨다. 앱의 fullScreenCover가 카메라 하나라 별도 UIWindow까지는 두지 않았다.</p>
   </div>
 
   <div class="sec">

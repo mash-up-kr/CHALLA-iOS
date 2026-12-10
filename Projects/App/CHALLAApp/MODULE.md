@@ -72,8 +72,8 @@
     아니면(홈에서 열었거나, 홈에서 촬영 준비 중 다른 방 상세로 들어갔으면) 홈 카드에서 방을 찾아 그 방 상세 한 장으로 스택을 바꾼다 —
     스택의 방 상세는 한 장뿐이라는 전제를 지킨다.
   - 촬영 중에는 참여 토스트의 방 열기(`roomOpenRequested`)를 무시한다. 초대 링크는 카메라를 닫고 홈에서 입장을 잇는다.
-  - 참여 토스트는 카메라 위에도 떠야 해서 `RootView`가 `AppView` → `MainView`로 같은 토스트를 넘겨 커버 안에도 얹는다
-    (fullScreenCover는 뷰 계층 위에 따로 떠 바깥 overlay를 가린다). 카메라 프리뷰용 `@Dependency(\.cameraSession)`은 `MainView`가 읽는다.
+  - 참여 토스트는 카메라 cover 안에도 얹어 카메라 위에서도 보인다 (아래 "RootFeature · RootView" 절).
+    카메라 프리뷰용 `@Dependency(\.cameraSession)`은 `MainView`가 읽는다.
 - 화면 하나를 스택에 추가하는 순서: `Path`에 case 1줄 → `MainView` destination 1줄 → 여는 delegate를 `MainFeature`에서
   `append` → `AppFeature`의 다리 case 삭제 → 옛 enum case·포장 struct 삭제.
 
@@ -237,6 +237,16 @@ xcodebuild -workspace CHALLA.xcworkspace -scheme CHALLAApp \
   촬영 중(`MainFeature.State.camera != nil`)에는 무시한다 — 찍고 있던 것이 사라진다.
 - 참여 이벤트가 오면 **스택에 쌓인 그 방의 상세 전부**에 참여자를 다시 조회하라고 알린다(`memberJoined`) —
   위에 사진 상세·채팅이 덮여 있어도 돌아왔을 때 최신이어야 한다.
+- **토스트는 `RootView`의 overlay에 그리고, 카메라가 떠 있는 동안은 카메라 cover 안에 그린다.**
+  fullScreenCover는 루트 뷰 위에 따로 떠서 루트 overlay를 가린다. 앱의 fullScreenCover는 카메라 하나라,
+  `MainView`가 cover 안에 같은 토스트(`JoinToastOverlay`)를 얹는다. store는 `RootView`가 환경값(`joinToastStore`)으로 내려 준다.
+  - 둘 다 그리면 cover 아래에 가려진 토스트도 `onAppear`의 VoiceOver 안내를 내보내 안내가 겹친다.
+    그래서 카메라가 떠 있으면(`RootFeature.State.isCameraPresented`) 루트 쪽은 그리지 않는다.
+    토스트가 떠 있는 동안 카메라를 닫으면 루트 쪽 토스트가 새로 나타나며 같은 안내를 한 번 더 읽는다.
+  - 얼럿·공유 시트는 UIKit 모달이라 토스트를 덮어 그 위에서는 누를 수 없다. 드로어(`challaDrawer`)는 같은 뷰 계층의
+    overlay라 토스트가 그 위에 뜨고 눌린다.
+  - 토스트를 띄워야 하는 fullScreenCover가 새로 생기면 그 안에도 `JoinToastOverlay`를 얹고, `isCameraPresented`처럼
+    루트 쪽을 숨기는 조건도 그 cover까지 넓힌다.
 - 재연결(`.resumed`)에는 토스트를 띄우지 않는다. 그동안 누가 들어왔는지 알 수 없기 때문이다.
   대신 스택에 쌓인 방 상세가 있으면 참여자를 다시 조회하게 한다.
 - 구독 실패는 얼럿 없이 정해진 횟수(3회·5초 간격)만 다시 건다. 재시도 예산은
