@@ -14,7 +14,7 @@ let project = Project.makeAppProject(
         "NSCameraUsageDescription": .string("카메라로 사진을 촬영하려면 카메라 접근이 필요해요.")
     ],
     dependencies: [
-        .cameraFeature, .cameraSession,
+        .cameraFeature,
         .roomDomain, .roomData,
         .photoDomain, .photoData,
         .composableArchitecture

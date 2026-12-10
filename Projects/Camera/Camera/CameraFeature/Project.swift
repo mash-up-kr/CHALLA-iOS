@@ -18,7 +18,7 @@ let project = Project(
             deploymentTargets: Environment.deploymentTarget,
             infoPlist: .default,
             sources: ["Sources/**"],
-            dependencies: [.composableArchitecture, .designSystem, .roomDomain, .photoDomain]
+            dependencies: [.composableArchitecture, .designSystem, .roomDomain, .photoDomain, .cameraCapture]
         ),
         .target(
             name: "CameraFeatureTests",

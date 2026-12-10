@@ -142,11 +142,6 @@ public extension TargetDependency {
         target: "CameraFeature",
         path: .relativeToRoot("Projects/Camera/Camera/CameraFeature")
     )
-    /// 실기기 카메라 배선(AVFoundation). 실행 앱과 데모앱이 함께 쓴다.
-    static let cameraSession = TargetDependency.project(
-        target: "CameraSession",
-        path: .relativeToRoot("Projects/Camera/CameraSession")
-    )
     /// 촬영 진입 준비(목록·LUT·권한)와 그 결과 묶음. 진입 버튼이 있는 피처들이 함께 쓴다.
     static let shootEntry = TargetDependency.project(
         target: "ShootEntry",
@@ -173,6 +168,11 @@ public extension TargetDependency {
     static let photoLibrary = TargetDependency.project(
         target: "PhotoLibrary",
         path: .relativeToRoot("Projects/Core/PhotoLibrary")
+    )
+    /// 실기기 카메라 세션(AVFoundation). `CameraFeature`가 촬영·프리뷰에 쓴다.
+    static let cameraCapture = TargetDependency.project(
+        target: "CameraCapture",
+        path: .relativeToRoot("Projects/Core/CameraCapture")
     )
 
     // MARK: - External

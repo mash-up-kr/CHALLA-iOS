@@ -1,18 +1,16 @@
 @preconcurrency import AVFoundation
-import CameraFeature
 import CoreImage
+import CoreImage.CIFilterBuiltins
 import os
-import PhotoDomain
 
 /// 실기기 카메라 세션. `AVCaptureSession` 구성·필터 프리뷰·촬영을 전담한다.
-/// 실행 앱(`CHALLAApp`)과 데모앱이 같은 인스턴스 구성을 쓴다.
 ///
-/// 프리뷰는 `AVCaptureVideoDataOutput` 프레임에 LUT(`CameraFilterCatalog`)를 입혀
-/// `onPreviewImage`(feature의 `CameraPreviewFrameSource` 통로)로 내보낸다.
+/// 프리뷰는 `AVCaptureVideoDataOutput` 프레임에 호출부가 넘긴 LUT를 입혀 `onPreviewImage`로 내보낸다.
+/// 필터 id·촬영본 필터 처리는 모른다 — 촬영은 원본 바이트만 돌려준다.
 ///
 /// 스레드 규칙: 세션 구성·입력 교체·촬영은 `sessionQueue`, 프레임 콜백·프리뷰 LUT는 `videoQueue`
 /// 에서만 처리한다 (Apple 권장 — 메인 스레드에서 하면 프리뷰가 멎는다).
-public final class CameraSessionController: NSObject, CameraPreviewFrameSource, @unchecked Sendable {
+public final class CameraCaptureSession: NSObject, @unchecked Sendable {
 
     public let session = AVCaptureSession()
 
@@ -31,8 +29,8 @@ public final class CameraSessionController: NSObject, CameraPreviewFrameSource, 
 
     // AVFoundation이 GCD를 직접 요구해 async/await로 대체할 수 없는 예외다 —
     // 세션 구성은 전용 시리얼 큐 사용이 Apple 권장이고, 프레임 콜백은 setSampleBufferDelegate(_:queue:)가 큐를 받는다.
-    private let sessionQueue = DispatchQueue(label: "com.challa.camerasession.session")
-    private let videoQueue = DispatchQueue(label: "com.challa.camerasession.video")
+    private let sessionQueue = DispatchQueue(label: "com.challa.cameracapture.session")
+    private let videoQueue = DispatchQueue(label: "com.challa.cameracapture.video")
     private let photoOutput = AVCapturePhotoOutput()
     private let videoOutput = AVCaptureVideoDataOutput()
     private var currentInput: AVCaptureDeviceInput?
@@ -103,27 +101,25 @@ public final class CameraSessionController: NSObject, CameraPreviewFrameSource, 
         device.unlockForConfiguration()
     }
 
-    /// 프리뷰에 실시간으로 입힐 필터를 바꾼다. nil이면 원본 그대로.
-    public func setPreviewFilter(id: CameraFilter.ID?) {
+    /// 프리뷰에 실시간으로 입힐 LUT를 바꾼다. nil이면 원본 그대로.
+    /// 넘긴 인스턴스는 이후 비디오 큐만 만지므로, 다른 곳과 공유하지 않는 새 인스턴스를 넘긴다.
+    public func setPreviewLUT(_ lut: (CIFilter & CIColorCubeWithColorSpace)?) {
+        nonisolated(unsafe) let lut = lut
         videoQueue.async { [self] in
-            previewLUT = id.flatMap { CameraFilterCatalog.lutFilter(id: $0) }
+            previewLUT = lut
         }
     }
 
-    /// 촬영본에 선택 필터를 입힌 JPEG을 돌려준다 — 호출부가 업로드로 잇는다.
+    /// 촬영 원본(`AVCapturePhoto.fileDataRepresentation`)을 돌려준다. 필터는 호출부가 입힌다.
     /// 촬영본은 사용자 사진첩에 저장하지 않는다.
-    public func capturePhoto(flashMode: CameraFlashMode, filterID: CameraFilter.ID) async throws -> Data {
-        let data = try await capturePhotoData(flashMode: flashMode)
-        return CameraFilterCatalog.filteredJPEG(from: data, filterID: filterID) ?? data
-    }
-
-    private func capturePhotoData(flashMode: CameraFlashMode) async throws -> Data {
-        try await withCheckedThrowingContinuation { continuation in
+    public func capturePhoto(isFlashOn: Bool) async throws -> Data {
+        let flashMode: AVCaptureDevice.FlashMode = isFlashOn ? .on : .off
+        return try await withCheckedThrowingContinuation { continuation in
             sessionQueue.async { [self] in
                 photoCaptureContinuation = continuation
                 let settings = AVCapturePhotoSettings()
-                if photoOutput.supportedFlashModes.contains(flashMode.avFlashMode) {
-                    settings.flashMode = flashMode.avFlashMode
+                if photoOutput.supportedFlashModes.contains(flashMode) {
+                    settings.flashMode = flashMode
                 }
                 photoOutput.capturePhoto(with: settings, delegate: self)
             }
@@ -219,7 +215,7 @@ public final class CameraSessionController: NSObject, CameraPreviewFrameSource, 
     }
 }
 
-extension CameraSessionController: AVCaptureVideoDataOutputSampleBufferDelegate {
+extension CameraCaptureSession: AVCaptureVideoDataOutputSampleBufferDelegate {
 
     /// 앱이 세로 고정이라 제대로 회전된 프리뷰 버퍼는 항상 세로다 — 가로면 아직 안 걸린 것이다.
     /// 정사각 센서(iPhone 17 전면)는 크기로 못 가리므로 첫 정사각 프레임 뒤 잠시 기다린다.
@@ -259,7 +255,7 @@ extension CameraSessionController: AVCaptureVideoDataOutputSampleBufferDelegate 
     }
 }
 
-extension CameraSessionController: AVCapturePhotoCaptureDelegate {
+extension CameraCaptureSession: AVCapturePhotoCaptureDelegate {
 
     public func photoOutput(
         _: AVCapturePhotoOutput,
@@ -274,26 +270,16 @@ extension CameraSessionController: AVCapturePhotoCaptureDelegate {
         } else if let data = photo.fileDataRepresentation() {
             continuation.resume(returning: data)
         } else {
-            continuation.resume(throwing: CameraSessionError.noImageData)
+            continuation.resume(throwing: CameraCaptureError.noImageData)
         }
     }
 }
 
-public enum CameraSessionError: LocalizedError {
+public enum CameraCaptureError: LocalizedError {
     case noImageData
 
     public var errorDescription: String? {
         "촬영한 사진 데이터를 만들지 못했어요."
-    }
-}
-
-private extension CameraFlashMode {
-
-    var avFlashMode: AVCaptureDevice.FlashMode {
-        switch self {
-        case .on: .on
-        case .off: .off
-        }
     }
 }
 

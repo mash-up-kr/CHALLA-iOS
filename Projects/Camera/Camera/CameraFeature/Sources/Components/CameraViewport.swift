@@ -130,7 +130,7 @@ struct CameraViewport<Preview: View>: View {
     }
 }
 
-/// 실제 카메라 프리뷰(AVFoundation)가 붙기 전까지 뷰파인더 자리를 채우는 대역.
+/// 카메라가 없는 곳(Xcode 미리보기)에서 뷰파인더 자리를 채우는 대역.
 public struct CameraPreviewPlaceholder: View {
 
     public init() {}

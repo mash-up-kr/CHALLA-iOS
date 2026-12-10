@@ -1,5 +1,4 @@
 import CameraFeature
-import CameraSession
 import ComposableArchitecture
 import PhotoDomain
 import RoomDomain
@@ -11,9 +10,6 @@ import SwiftUI
 struct CameraEntryView: View {
 
     let scenario: DemoScenario
-
-    /// 실기기 카메라 세션. 리듀서와 프리뷰가 같은 세션을 봐야 해서 진입 화면이 받아 넘긴다.
-    let cameraSession: CameraSessionController
 
     @State private var phase: Phase = .loading
 
@@ -53,20 +49,13 @@ struct CameraEntryView: View {
     }
 
     private func cameraScreen(rooms: [ShootableRoom], filters: [CameraFilter]) -> some View {
-        let liveStore = Store(
-            initialState: LiveCameraFeature.State(
-                camera: scenario.featureState(rooms: rooms, filters: filters)
-            )
-        ) {
-            LiveCameraFeature()._printChanges()
-        } withDependencies: {
-            CompositionRoot.registerDependencies(for: scenario, into: &$0)
-        }
-        let cameraStore = liveStore.scope(state: \.camera, action: \.camera)
-
-        return CameraView(store: cameraStore) {
-            LiveCameraPreview(session: cameraSession, store: cameraStore)
-        }
+        CameraView(
+            store: Store(initialState: scenario.featureState(rooms: rooms, filters: filters)) {
+                CameraFeature()._printChanges()
+            } withDependencies: {
+                CompositionRoot.registerDependencies(for: scenario, into: &$0)
+            }
+        )
     }
 
     /// 방 목록과 필터를 나란히 받는다 — 실앱의 진입 버튼도 같은 방식으로 한 번에 기다린다.

@@ -1,5 +1,4 @@
 import CameraFeature
-import CameraSession
 import ChatRoomFeature
 import ComposableArchitecture
 import HomeFeature
@@ -16,10 +15,6 @@ import SwiftUI
 struct MainView: View {
 
     @Bindable var store: StoreOf<MainFeature>
-
-    /// 실기기 카메라 세션. 리듀서(`LiveCameraFeature`)와 프리뷰가 같은 인스턴스를 봐야 하므로
-    /// `@Dependency`로 공유되는 live 값을 뷰에서도 그대로 가져와 프리뷰에 넘긴다.
-    @Dependency(\.cameraSession) private var cameraSession
 
     @Environment(\.joinToastStore) private var joinToastStore
 
@@ -46,16 +41,13 @@ struct MainView: View {
             }
             .toolbar(.hidden, for: .navigationBar)
         }
-        .fullScreenCover(item: $store.scope(state: \.camera, action: \.camera)) { liveStore in
-            let cameraStore = liveStore.scope(state: \.camera, action: \.camera)
-            CameraView(store: cameraStore) {
-                LiveCameraPreview(session: cameraSession, store: cameraStore)
-            }
-            .overlay(alignment: .top) {
-                if let joinToastStore {
-                    JoinToastOverlay(store: joinToastStore)
+        .fullScreenCover(item: $store.scope(state: \.camera, action: \.camera)) { cameraStore in
+            CameraView(store: cameraStore)
+                .overlay(alignment: .top) {
+                    if let joinToastStore {
+                        JoinToastOverlay(store: joinToastStore)
+                    }
                 }
-            }
         }
     }
 }

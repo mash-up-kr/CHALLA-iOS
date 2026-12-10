@@ -1,6 +1,5 @@
 @testable import CHALLAApp
 import CameraFeature
-import CameraSession
 import ComposableArchitecture
 import Foundation
 import HomeFeature
@@ -28,12 +27,10 @@ private enum CameraFixture {
     ]
     static let entry = CameraEntry(roomID: card.id, rooms: shootableRooms, filters: CameraFilter.previewFilters)
 
-    static let camera = LiveCameraFeature.State(
-        camera: CameraFeature.State(
-            rooms: IdentifiedArray(uniqueElements: shootableRooms),
-            filters: IdentifiedArray(uniqueElements: CameraFilter.previewFilters),
-            selectedRoomID: card.id
-        )
+    static let camera = CameraFeature.State(
+        rooms: IdentifiedArray(uniqueElements: shootableRooms),
+        filters: IdentifiedArray(uniqueElements: CameraFilter.previewFilters),
+        selectedRoomID: card.id
     )
 }
 
@@ -97,10 +94,10 @@ private func isRoomDetailTask(id: StackElementID) -> (MainFeature.Action) -> Boo
 @Suite("MainFeature — 카메라 열기·닫기")
 struct MainCameraTests {
 
-    private static let closeRequested = MainFeature.Action.camera(.presented(.camera(.delegate(.closeRequested))))
+    private static let closeRequested = MainFeature.Action.camera(.presented(.delegate(.closeRequested)))
 
     private static func captureFinished(_ roomID: Room.ID) -> MainFeature.Action {
-        .camera(.presented(.camera(.delegate(.captureFinished(roomID: roomID)))))
+        .camera(.presented(.delegate(.captureFinished(roomID: roomID))))
     }
 
     // MARK: - 열기
@@ -112,7 +109,7 @@ struct MainCameraTests {
         await store.send(.home(.delegate(.cameraRequested(CameraFixture.entry)))) {
             $0.camera = CameraFixture.camera
         }
-        #expect(store.state.camera?.camera.selectedRoomID == CameraFixture.card.id)
+        #expect(store.state.camera?.selectedRoomID == CameraFixture.card.id)
     }
 
     @Test("방 상세에서 촬영 준비가 끝나면 카메라를 띄우고 방 상세는 스택에 남는다")

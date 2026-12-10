@@ -1,5 +1,4 @@
 import CameraFeature
-import CameraSession
 import ChatRoomFeature
 import ComposableArchitecture
 import Foundation
@@ -46,7 +45,7 @@ public struct MainFeature {
         /// 홈 위에 쌓인 화면들. 비어 있으면 홈이 보인다. 원소마다 TCA가 id(`StackElementID`)를 붙인다.
         public var path = StackState<Path.State>()
         /// 스택과 무관하게 덮는 카메라. 닫으면 열었던 화면(홈·방 상세)이 그대로 드러난다.
-        @Presents public var camera: LiveCameraFeature.State?
+        @Presents public var camera: CameraFeature.State?
 
         /// `cards`는 옛 enum 화면(설정·프로필 편집)에서 돌아올 때 직전 목록을 시딩하는 값 —
         /// 재조회가 끝나기 전에도 홈이 비어 보이지 않게 한다. 단계 4가 끝나면 쓸 곳이 없다.
@@ -72,7 +71,7 @@ public struct MainFeature {
         case home(HomeFeature.Action)
         /// 스택 안 화면들의 Action 통로. push·popFrom·각 화면의 Action(`.element(id:action:)`)이 전부 여기로 온다.
         case path(StackActionOf<Path>)
-        case camera(PresentationAction<LiveCameraFeature.Action>)
+        case camera(PresentationAction<CameraFeature.Action>)
         /// 화면 밖(참여 토스트)에서 방을 열어 달라는 요청. 쌓인 화면을 비우고 그 방 상세를 쌓는다.
         /// 촬영 중이면 무시한다 — 찍고 있던 것이 사라진다.
         case roomOpenRequested(Room)
@@ -112,7 +111,7 @@ public struct MainFeature {
             // 진입 버튼이 방·필터·권한을 모두 갖춘 뒤에만 오는 요청이라 바로 띄운다.
             case let .home(.delegate(.cameraRequested(entry))):
                 guard state.camera == nil else { return .none }
-                state.camera = LiveCameraFeature.State(entry: entry)
+                state.camera = CameraFeature.State(entry: entry)
                 return .none
 
             // 초대 링크는 어느 화면에 있었든 홈에서 입장을 잇는다 — 카메라가 덮고 있으면 홈이 보이지 않는다.
@@ -148,18 +147,18 @@ public struct MainFeature {
 
             case let .path(.element(id: _, action: .roomDetail(.delegate(.cameraRequested(entry))))):
                 guard state.camera == nil else { return .none }
-                state.camera = LiveCameraFeature.State(entry: entry)
+                state.camera = CameraFeature.State(entry: entry)
                 return .none
 
             // MARK: - 카메라에서
 
             // fullScreenCover는 아래 뷰의 `.task`를 다시 돌리지 않아 드러난 화면을 직접 다시 조회함
-            case .camera(.presented(.camera(.delegate(.closeRequested)))):
+            case .camera(.presented(.delegate(.closeRequested))):
                 state.camera = nil
                 return refreshScreenBehindCamera(state)
 
             // 찍은 방의 상세로 가서 방금 올린 사진을 강조한다.
-            case let .camera(.presented(.camera(.delegate(.captureFinished(roomID))))):
+            case let .camera(.presented(.delegate(.captureFinished(roomID)))):
                 state.camera = nil
                 return showShotRoom(id: roomID, &state)
 
@@ -260,7 +259,7 @@ public struct MainFeature {
         // 스택의 각 원소에 해당 Feature를 실행한다. 원소의 id로 찾아 포장을 벗기고 자식 리듀서를 돌린다.
         .forEach(\.path, action: \.path)
         .ifLet(\.$camera, action: \.camera) {
-            LiveCameraFeature()
+            CameraFeature()
         }
     }
 }
@@ -330,17 +329,15 @@ extension MainFeature.State {
 
 // MARK: - 자식 State 조립
 
-extension LiveCameraFeature.State {
+extension CameraFeature.State {
 
     /// 방·필터 목록은 진입 버튼(홈의 촬영 뱃지 · 방 상세의 사진 찍기)이 미리 받아 둔 것을 그대로 옮겨 담는다 —
     /// 카메라 화면은 목록을 스스로 조회하지 않는다.
     init(entry: CameraEntry) {
         self.init(
-            camera: CameraFeature.State(
-                rooms: IdentifiedArray(uniqueElements: entry.rooms),
-                filters: IdentifiedArray(uniqueElements: entry.filters),
-                selectedRoomID: entry.roomID
-            )
+            rooms: IdentifiedArray(uniqueElements: entry.rooms),
+            filters: IdentifiedArray(uniqueElements: entry.filters),
+            selectedRoomID: entry.roomID
         )
     }
 }

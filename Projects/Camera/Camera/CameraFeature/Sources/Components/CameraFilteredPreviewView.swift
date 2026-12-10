@@ -3,8 +3,7 @@ import MetalKit
 import os
 import SwiftUI
 
-/// 실시간 프리뷰 프레임 공급자. 실 구현(카메라 세션)은 앱 조립 지점이 소유한다 —
-/// 이 모듈은 하드웨어를 모르고, 조립 지점이 LUT를 입힌 프레임을 이 통로로 흘려보낸다.
+/// 실시간 프리뷰 프레임 공급자. 실 구현은 `CameraCaptureSession`(Core `CameraCapture`)이다.
 public protocol CameraPreviewFrameSource: AnyObject {
     /// 표시할 프레임 콜백. 공급자의 프레임 큐에서 불린다 — 소비자가 스레드를 넘긴다.
     var onPreviewImage: (@Sendable (CIImage) -> Void)? { get set }

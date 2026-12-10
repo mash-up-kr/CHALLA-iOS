@@ -158,10 +158,11 @@ public struct CameraView<Preview: View>: View {
     }
 }
 
-public extension CameraView where Preview == CameraPreviewPlaceholder {
+public extension CameraView where Preview == LiveCameraPreview {
 
+    /// 실기기 카메라 프리뷰를 그린다. 카메라가 없는 미리보기는 `preview` 슬롯에 `CameraPreviewPlaceholder`를 넣는다.
     init(store: StoreOf<CameraFeature>) {
-        self.init(store: store) { CameraPreviewPlaceholder() }
+        self.init(store: store) { LiveCameraPreview(store: store) }
     }
 }
 
@@ -243,23 +244,33 @@ private extension CameraFeature.State {
 }
 
 #Preview("플래시 켜짐") {
-    CameraView(store: Store(initialState: .demo()) { CameraFeature() })
+    CameraView(store: Store(initialState: .demo()) { CameraFeature() }) {
+        CameraPreviewPlaceholder()
+    }
 }
 
 #Preview("플래시 꺼짐 · Warm 필터") {
     CameraView(
         store: Store(initialState: .demo(flashMode: .off, selectedFilterID: "Warm")) { CameraFeature() }
-    )
+    ) {
+        CameraPreviewPlaceholder()
+    }
 }
 
 #Preview("안내 1단계 (camera_snackBar_1)") {
-    CameraView(store: Store(initialState: .demo(coachMark: .shutterCost)) { CameraFeature() })
+    CameraView(store: Store(initialState: .demo(coachMark: .shutterCost)) { CameraFeature() }) {
+        CameraPreviewPlaceholder()
+    }
 }
 
 #Preview("안내 2단계 (camera_snackBar_2)") {
-    CameraView(store: Store(initialState: .demo(coachMark: .shutterCaution)) { CameraFeature() })
+    CameraView(store: Store(initialState: .demo(coachMark: .shutterCaution)) { CameraFeature() }) {
+        CameraPreviewPlaceholder()
+    }
 }
 
 #Preview("촬영 불가") {
-    CameraView(store: Store(initialState: .demo(remainedPhotoCount: 0)) { CameraFeature() })
+    CameraView(store: Store(initialState: .demo(remainedPhotoCount: 0)) { CameraFeature() }) {
+        CameraPreviewPlaceholder()
+    }
 }

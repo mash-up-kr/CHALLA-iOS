@@ -36,115 +36,6 @@ struct CameraFeatureControlTests {
         await store.send(.view(.cameraSwitchButtonTapped)) { $0.cameraPosition = .back }
     }
 
-    @Test("촬영 가능하면 셔터가 선택된 방·필터를 실어 delegate로 넘긴다")
-    func shutterDelegatesWhenAvailable() async {
-        let clock = TestClock()
-        let store = TestStore(initialState: .fixture(selectedFilterID: "필터2")) {
-            CameraFeature()
-        } withDependencies: {
-            $0.continuousClock = clock
-        }
-
-        await store.send(.view(.shutterButtonTapped)) { $0.capture = CameraFeature.CaptureProgress() }
-        await store.receive(.delegate(.captureRequested(roomID: 1, filterID: "필터2")))
-
-        await clock.advance(by: .seconds(1))
-        await store.receive(.minimumCaptureDisplayElapsed) { $0.capture?.isMinimumDisplayElapsed = true }
-    }
-
-    @Test("셔터를 연타해도 촬영은 한 번만 나간다")
-    func shutterIgnoresRepeatedTapsWhileCapturing() async {
-        let clock = TestClock()
-        let store = TestStore(initialState: .fixture(selectedFilterID: "필터2")) {
-            CameraFeature()
-        } withDependencies: {
-            $0.continuousClock = clock
-        }
-
-        await store.send(.view(.shutterButtonTapped)) { $0.capture = CameraFeature.CaptureProgress() }
-        await store.receive(.delegate(.captureRequested(roomID: 1, filterID: "필터2")))
-
-        // 촬영이 도는 동안의 추가 탭은 아무 일도 하지 않는다.
-        await store.send(.view(.shutterButtonTapped))
-        await store.send(.view(.shutterButtonTapped))
-
-        await clock.advance(by: .seconds(1))
-        await store.receive(.minimumCaptureDisplayElapsed) { $0.capture?.isMinimumDisplayElapsed = true }
-    }
-
-    @Test("업로드가 최소 노출 시간보다 빨리 끝나도 1초를 채운 뒤에 방 상세로 넘어간다")
-    func captureWaitsForMinimumDisplay() async {
-        let clock = TestClock()
-        let store = TestStore(initialState: .fixture(selectedFilterID: "필터2")) {
-            CameraFeature()
-        } withDependencies: {
-            $0.continuousClock = clock
-            $0.uploadPhotoUseCase.run = { _, _, _ in 5 }
-        }
-
-        await store.send(.view(.shutterButtonTapped)) { $0.capture = CameraFeature.CaptureProgress() }
-        await store.receive(.delegate(.captureRequested(roomID: 1, filterID: "필터2")))
-
-        await store.send(.captureCompleted(roomID: 1, filterID: "필터2", jpegData: Data("jpeg".utf8))) {
-            $0.capture?.photoData = Data("jpeg".utf8)
-        }
-        // 업로드가 끝나도 아직 넘어가지 않는다 — 최소 노출 시간이 남아 있다.
-        await store.receive(.uploadResponse(roomID: 1, .success(5))) {
-            $0.rooms[id: 1] = ShootableRoom(id: 1, title: "방1", remainedPhotoCount: 5, totalPhotoCount: 24)
-            $0.capture?.uploadedRoomID = 1
-        }
-
-        await clock.advance(by: .seconds(1))
-        await store.receive(.minimumCaptureDisplayElapsed) { $0.capture?.isMinimumDisplayElapsed = true }
-        await store.receive(.delegate(.captureFinished(roomID: 1)))
-    }
-
-    @Test("최소 노출 시간이 먼저 지나면 업로드가 끝나는 즉시 방 상세로 넘어간다")
-    func captureFinishesWhenUploadCompletesLast() async {
-        let clock = TestClock()
-        let store = TestStore(initialState: .fixture(selectedFilterID: "필터2")) {
-            CameraFeature()
-        } withDependencies: {
-            $0.continuousClock = clock
-            $0.uploadPhotoUseCase.run = { _, _, _ in 5 }
-        }
-
-        await store.send(.view(.shutterButtonTapped)) { $0.capture = CameraFeature.CaptureProgress() }
-        await store.receive(.delegate(.captureRequested(roomID: 1, filterID: "필터2")))
-
-        await clock.advance(by: .seconds(1))
-        await store.receive(.minimumCaptureDisplayElapsed) { $0.capture?.isMinimumDisplayElapsed = true }
-
-        await store.send(.captureCompleted(roomID: 1, filterID: "필터2", jpegData: Data("jpeg".utf8))) {
-            $0.capture?.photoData = Data("jpeg".utf8)
-        }
-        await store.receive(.uploadResponse(roomID: 1, .success(5))) {
-            $0.rooms[id: 1] = ShootableRoom(id: 1, title: "방1", remainedPhotoCount: 5, totalPhotoCount: 24)
-            $0.capture?.uploadedRoomID = 1
-        }
-        await store.receive(.delegate(.captureFinished(roomID: 1)))
-    }
-
-    @Test("촬영이 실패하면 연출이 풀리고 셔터가 다시 열린다")
-    func shutterReopensAfterCaptureFailure() async {
-        let clock = TestClock()
-        let store = TestStore(initialState: .fixture(selectedFilterID: "필터2")) {
-            CameraFeature()
-        } withDependencies: {
-            $0.continuousClock = clock
-        }
-
-        await store.send(.view(.shutterButtonTapped)) { $0.capture = CameraFeature.CaptureProgress() }
-        await store.receive(.delegate(.captureRequested(roomID: 1, filterID: "필터2")))
-
-        await store.send(.captureFailed(message: "촬영에 실패했어요.")) {
-            $0.capture = nil
-            $0.toastMessage = "촬영에 실패했어요."
-        }
-        await clock.advance(by: .seconds(3))
-        await store.receive(.toastDismissed) { $0.toastMessage = nil }
-    }
-
     @Test("촬영이 막혀 있으면 셔터가 토스트를 띄우고 3초 뒤 스스로 사라진다")
     func shutterShowsToastWhenBlocked() async {
         let clock = TestClock()
@@ -168,21 +59,6 @@ struct CameraFeatureControlTests {
         }
 
         await store.send(.view(.shutterButtonTapped))
-    }
-
-    @Test("서버 필터가 하나도 없어도 무필터로 촬영이 나간다")
-    func shutterUsesNoneFilterWhenListIsEmpty() async {
-        let clock = TestClock()
-        let store = TestStore(initialState: CameraFeatureTestFixtures.state(filters: [])) {
-            CameraFeature()
-        } withDependencies: {
-            $0.continuousClock = clock
-        }
-
-        await store.send(.view(.shutterButtonTapped)) { $0.capture = CameraFeature.CaptureProgress() }
-        await store.receive(.delegate(.captureRequested(roomID: 1, filterID: CameraFilter.none.id)))
-        await clock.advance(by: .seconds(1))
-        await store.receive(.minimumCaptureDisplayElapsed) { $0.capture?.isMinimumDisplayElapsed = true }
     }
 
     @Test("닫기 버튼을 누르면 화면을 닫아 달라고 알린다")
@@ -407,6 +283,8 @@ enum CameraFeatureTestFixtures {
             .map { CameraFilter(name: name, fileURL: $0) }
     }
 
+    static let jpeg = Data("jpeg".utf8)
+
     /// 2×2×2 최소 크기의 정상 .cube 텍스트 (8행 × RGB).
     static let validCubeText = "LUT_3D_SIZE 2\n" + String(repeating: "0 0 0\n", count: 8)
 
@@ -432,7 +310,7 @@ enum CameraFeatureTestFixtures {
     }
 }
 
-private extension CameraFeature.State {
+extension CameraFeature.State {
 
     static func fixture(
         rooms: [ShootableRoom] = CameraFeatureTestFixtures.rooms,

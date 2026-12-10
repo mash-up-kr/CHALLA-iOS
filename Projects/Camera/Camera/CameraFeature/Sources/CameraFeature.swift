@@ -1,3 +1,4 @@
+import CameraCapture
 import ComposableArchitecture
 import CoreGraphics
 import Foundation
@@ -134,20 +135,16 @@ public struct CameraFeature {
 
         case minimumCaptureDisplayElapsed
 
-        /// 조립 지점이 하드웨어 촬영을 마치고 결과 JPEG을 돌려주는 통로.
-        /// 방·필터는 `delegate(.captureRequested)`에 실었던 값을 그대로 되돌려 받는다 —
+        /// 하드웨어 촬영이 끝났다. 방·필터는 셔터를 누른 순간의 값이다 —
         /// 업로드 중 사용자가 방을 바꿔도 촬영 당시의 방으로 올라간다.
         case captureCompleted(roomID: ShootableRoom.ID, filterID: CameraFilter.ID, jpegData: Data)
-        /// 조립 지점의 하드웨어 촬영·저장이 실패했다. 이 통로로 알려야 셔터가 다시 열린다.
+        /// 하드웨어 촬영이 실패했다. 연출을 풀고 셔터를 다시 연다.
         case captureFailed(message: String)
         case uploadResponse(roomID: ShootableRoom.ID, Result<Int, PhotoError>)
         case toastDismissed
 
         @CasePathable
         public enum Delegate: Equatable, Sendable {
-            /// 셔터가 눌렸고 촬영이 허용된 상태. 조립 지점이 하드웨어 촬영 후
-            /// `captureCompleted`로 JPEG을 되돌려주면 업로드까지 이어진다.
-            case captureRequested(roomID: ShootableRoom.ID, filterID: CameraFilter.ID)
             /// 촬영본이 방에 올라갔고 연출도 끝났다 — 그 방의 상세로 넘어갈 차례. 전환은 App이 조립한다.
             case captureFinished(roomID: ShootableRoom.ID)
             /// 촬영을 그만두고 이전 화면으로 돌아간다. 어디로 돌아갈지는 App이 정한다.
@@ -160,6 +157,7 @@ public struct CameraFeature {
     public init() {}
 
     @Dependency(\.continuousClock) var clock
+    @Dependency(\.cameraCapture) var cameraCapture
     @Dependency(\.uploadPhotoUseCase) var uploadPhoto
     @Dependency(\.shouldShowCameraCoachMarkUseCase) var shouldShowCoachMark
     @Dependency(\.markCameraCoachMarkSeenUseCase) var markCoachMarkSeen
@@ -204,7 +202,7 @@ public struct CameraFeature {
                 }
                 state.capture = CaptureProgress()
                 return .merge(
-                    .send(.delegate(.captureRequested(roomID: roomID, filterID: filterID))),
+                    capturePhoto(roomID: roomID, filterID: filterID, flashMode: state.flashMode),
                     minimumCaptureDisplay()
                 )
 
@@ -271,24 +269,6 @@ public struct CameraFeature {
         }
     }
 
-    private func upload(
-        jpegData: Data,
-        roomID: ShootableRoom.ID,
-        filterID: CameraFilter.ID
-    ) -> Effect<Action> {
-        .run { [uploadPhoto] send in
-            do {
-                let remained = try await uploadPhoto.run(jpegData, roomID, filterID)
-                await send(.uploadResponse(roomID: roomID, .success(remained)))
-            } catch let error as PhotoError {
-                await send(.uploadResponse(roomID: roomID, .failure(error)))
-            } catch is CancellationError {
-            } catch {
-                await send(.uploadResponse(roomID: roomID, .failure(.unknown)))
-            }
-        }
-    }
-
     private func minimumCaptureDisplay() -> Effect<Action> {
         .run { [clock] send in
             try await clock.sleep(for: Self.minimumCaptureDisplayDuration)
@@ -341,5 +321,41 @@ public struct CameraFeature {
 
     private static var minimumCaptureDisplayDuration: Duration {
         .seconds(1)
+    }
+}
+
+private extension CameraFeature {
+
+    func capturePhoto(
+        roomID: ShootableRoom.ID,
+        filterID: CameraFilter.ID,
+        flashMode: CameraFlashMode
+    ) -> Effect<Action> {
+        .run { [cameraCapture] send in
+            do {
+                let jpegData = try await cameraCapture.capturePhoto(flashMode, filterID)
+                await send(.captureCompleted(roomID: roomID, filterID: filterID, jpegData: jpegData))
+            } catch {
+                await send(.captureFailed(message: error.localizedDescription))
+            }
+        }
+    }
+
+    func upload(
+        jpegData: Data,
+        roomID: ShootableRoom.ID,
+        filterID: CameraFilter.ID
+    ) -> Effect<Action> {
+        .run { [uploadPhoto] send in
+            do {
+                let remained = try await uploadPhoto.run(jpegData, roomID, filterID)
+                await send(.uploadResponse(roomID: roomID, .success(remained)))
+            } catch let error as PhotoError {
+                await send(.uploadResponse(roomID: roomID, .failure(error)))
+            } catch is CancellationError {
+            } catch {
+                await send(.uploadResponse(roomID: roomID, .failure(.unknown)))
+            }
+        }
     }
 }

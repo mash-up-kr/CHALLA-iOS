@@ -1,8 +1,6 @@
-import Foundation
+import CameraCapture
 
-public enum CameraPosition: Equatable, Sendable {
-    case back
-    case front
+extension CameraPosition {
 
     mutating func toggle() {
         self = self == .back ? .front : .back
