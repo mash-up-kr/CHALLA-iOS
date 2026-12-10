@@ -13,19 +13,15 @@ import SwiftUI
 /// 스택 안 화면은 전부 `CHALLATopNavigation`을 직접 그리므로 시스템 바를 숨긴다.
 /// 바를 숨기면 UIKit이 스와이프 백을 꺼 버려 `InteractivePopGestureEnabler`로 되살린다 —
 /// 스택 전체가 컨트롤러 하나를 공유하므로 루트에 한 번만 붙이면 된다.
-struct MainView<CameraOverlay: View>: View {
+struct MainView: View {
 
     @Bindable var store: StoreOf<MainFeature>
-    private let cameraOverlay: CameraOverlay
 
     /// 실기기 카메라 세션. 리듀서(`LiveCameraFeature`)와 프리뷰가 같은 인스턴스를 봐야 하므로
     /// `@Dependency`로 공유되는 live 값을 뷰에서도 그대로 가져와 프리뷰에 넘긴다.
     @Dependency(\.cameraSession) private var cameraSession
 
-    init(store: StoreOf<MainFeature>, @ViewBuilder cameraOverlay: () -> CameraOverlay) {
-        self.store = store
-        self.cameraOverlay = cameraOverlay()
-    }
+    @Environment(\.joinToastStore) private var joinToastStore
 
     var body: some View {
         NavigationStack(path: $store.scope(state: \.path, action: \.path)) {
@@ -55,7 +51,11 @@ struct MainView<CameraOverlay: View>: View {
             CameraView(store: cameraStore) {
                 LiveCameraPreview(session: cameraSession, store: cameraStore)
             }
-            .overlay(alignment: .top) { cameraOverlay }
+            .overlay(alignment: .top) {
+                if let joinToastStore {
+                    JoinToastOverlay(store: joinToastStore)
+                }
+            }
         }
     }
 }
