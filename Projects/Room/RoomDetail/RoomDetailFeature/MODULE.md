@@ -13,11 +13,12 @@
 방 설정 화면(이름 수정 드로어 포함)도 이 모듈이 갖는다 — 상세에서만 들어가는 화면이라
 별도 Feature로 쪼개지 않았다 (#82). 설정에서만 들어가는 커버 이미지 수정 화면도 같은 이유로 여기 둔다 (#107).
 
-**사진 찍기는 준비까지 마치고 넘긴다.** 카메라 화면은 아무것도 스스로 조회하지 않아서,
-버튼을 누르면 `ShootEntry`의 `ShootPreparation`이 촬영 가능 방 목록·필터(LUT 포함)·카메라 권한을
-갖추고, 전부 성공했을 때만 `delegate(.cameraRequested)`를 보낸다. 준비 중에는 버튼이 로딩으로 바뀌고
-다시 눌리지 않으며, 실패하면 얼럿(권한이면 설정 앱으로, 조회 실패면 그 문구)을 띄우고 넘어가지 않는다.
-홈의 촬영 뱃지와 같은 준비를 같은 코드로 한다 — 규칙은 `ShootEntry/MODULE.md`.
+**사진 찍기는 요청만 올리고 준비는 App이 한다.** 버튼을 누르면 로딩으로 바뀌고
+`delegate(.shootRequested(roomID))`가 나간다. 촬영 가능 방 목록·필터(LUT 포함)·카메라 권한 준비는
+카메라를 띄우는 `MainFeature`가 하고, 끝나면 `shootPreparationFinished(alert)`로 결과를 돌려준다 —
+성공이면 `nil`이라 로딩만 풀리고, 실패면 실려 온 얼럿(권한이면 설정 앱으로, 조회 실패면 그 문구)을 띄운다.
+준비 중 재탭은 여기서 막는다(`isPreparingShoot`). 준비 중에 이 화면을 나가면 App이 준비를 버린다.
+준비 규칙은 홈의 촬영 뱃지와 같다 — 상세는 `CameraFeature/MODULE.md`의 '진입 준비'.
 
 두 도메인을 함께 쓰는 이유: 방 상세 API(`GET /rooms/{id}`)는 사진 URL을 주지 않고
 대표 이미지 한 장만 준다. 그리드를 채울 사진은 `GET /photos`가 유일한 출처라
@@ -48,9 +49,10 @@
   사진이 도착하면 **마지막 한 장**의 테두리를 테마색으로 1초간 두르고 거둔다 (시안 '4.촬영 이후 상세 화면 강조 효과').
   서버 응답에 새 사진의 id가 없어 순서(마지막 = 방금 올린 것)로 짚는다. 한 번 강조하면 꺼져서 재조회로 되풀이되지 않는다
 - `Action.delegate` — `closeTapped` · `settingsTapped`(설정 화면 요청 — App이 조립) ·
-  `cameraRequested(CameraEntry)`(촬영 준비 완료) · `chatTapped` ·
+  `shootRequested(Room.ID)`(촬영 요청 — App이 준비한다) · `chatTapped` ·
   `photoTapped(Photo.ID)`(사진 슬롯 탭 → 사진 상세)
 - `isPreparingShoot` — 촬영 준비 중. 사진 찍기 버튼이 로딩으로 바뀐다
+- `Action.shootPreparationFinished(AlertState<Action.Alert>?)` — App이 촬영 준비를 마치고 보낸다. 실패면 띄울 얼럿이 실려 온다
 - `isPrintNoticePresented` — 인화 완료 안내를 띄우고 있는지. 참이면 그리드 대신 필름 화면을 그린다
 - `downloadAll` — 전체 다운로드 상태(`idle` / `running(completed:total:)`).
   인화 완료 방의 하단 버튼이 이 값을 그린다: 받는 중에는 `12/24 저장 중`, 끝나면 원래 문구로 돌아간다.
@@ -209,7 +211,7 @@ iOS 17에는 이를 관찰하는 API가 없다(`onScrollPhaseChange`는 iOS 18).
 
 ## 의존성
 
-- **이 모듈이 의존**: `RoomDomain` · `PhotoDomain` · `ShootEntry`(촬영 진입 준비) ·
+- **이 모듈이 의존**: `RoomDomain` · `PhotoDomain` ·
   `PhotoLibrary`(사진첩 권한) · `CHALLAImageKit`(커버 사진 다운샘플) ·
   `ComposableArchitecture` · `CHALLADesignSystem`
 - **이 모듈에 의존**: `CHALLAApp`(조립) · `RoomDetailFeatureDemo`(데모)
@@ -234,8 +236,8 @@ mise exec -- tuist test RoomDetailFeature
 TCA `TestStore`로 리듀서를 검증한다 — 진입 조회(상세+사진), 실패 얼럿과 재시도,
 공유 시트 열림, 인화 대기 토스트 타이머(`TestClock`), delegate 위임, 카운트다운 표기 규칙.
 `RoomDetailInviteGuideTests`는 첫 진입 안내와 인화 대기 토스트를 본다 — 팝오버 자동 열림,
-닫으면 기록, 이미 봤으면 없음, 토스트 1회 제한. `RoomDetailShootEntryTests`는 촬영 진입만 따로 본다 — 준비 중 표시와 재탭 무시, 성공 시 delegate,
-실패 얼럿과 설정 열기. 준비 자체(권한 순서·실패 판단)는 `ShootEntry` 테스트가 본다.
+닫으면 기록, 이미 봤으면 없음, 토스트 1회 제한. `RoomDetailShootEntryTests`는 촬영 진입만 따로 본다 — 준비 중 표시와 촬영 요청, 재탭 무시, 준비 완료 시 로딩 해제,
+실패 얼럿과 설정 열기. 준비 자체는 `MainShootEntryTests`(CHALLAApp)와 `ShootPreparationTests`(CameraFeature)가 본다.
 `RoomDetailPrintNoticeTests`는 인화 완료 안내의 노출·기록 규칙을 본다 — 첫 진입에 뜨는지,
 이미 본 방·사진 없는 방·촬영 중인 방에서는 안 뜨는지, 닫으면 기록하는지, 닫은 뒤 재조회에 다시
 안 뜨는지. 어느 응답이 먼저 오는지는 이펙트 순서에 달려 있어 액션 순서 대신 조회가 끝난 상태를 본다.

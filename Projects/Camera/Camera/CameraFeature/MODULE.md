@@ -10,17 +10,15 @@
 **UI·필터(LUT)·서버 연동·실기기 촬영까지 구현돼 있다.** AVFoundation 세션은 Core `CameraCapture`가 갖고,
 이 모듈은 그 세션으로 찍고(`CameraCaptureClient`) 프리뷰를 그린다(`LiveCameraPreview`).
 
-- **이 화면은 아무것도 조회하지 않는다.** 방 목록·필터 목록·필터 LUT를 진입 버튼(홈의 촬영 뱃지 ·
-  방 상세의 사진 찍기)이 미리 받아 두고, 전부 성공했을 때만 `State(rooms:filters:)`로 넘기며
-  들어온다. 실패하면 애초에 이 화면으로 넘어오지 않으므로, 여기에는 로딩·조회 실패 상태가 없다.
+- **이 화면은 아무것도 조회하지 않는다.** 방 목록·필터 목록·필터 LUT·카메라 권한을 띄우는 쪽
+  (App의 `MainFeature`)이 이 모듈의 `ShootPreparation`으로 미리 갖추고, 전부 성공했을 때만
+  `State(entry:)`로 넘기며 들어온다. 실패하면 애초에 이 화면으로 넘어오지 않으므로, 여기에는
+  로딩·조회 실패 상태가 없다. 준비 규칙은 아래 '진입 준비' 절에 있다.
   방 선택은 화면에서 없앴다 (시안 '1.촬영 전') — 방은 진입 경로가 정하고 이 화면에서는 바꿀 수 없다.
-  준비는 두 진입 버튼이 `ShootEntry` 모듈의 `ShootPreparation`으로 함께 한다 —
-  쓰는 UseCase는 `FetchShootableRoomsUseCase`(RoomDomain, `GET /rooms/shootable`) ·
-  `FetchCameraFiltersUseCase` · `PrepareCameraFiltersUseCase`(PhotoDomain)다.
-  방 상세처럼 방이 정해진 경로는 `selectedRoomID`를 함께 넘긴다 — 그 방이 선택된 채로 열린다.
+  누른 방은 `CameraEntry.roomID`로 함께 넘어와 그 방이 선택된 채로 열린다.
 - 촬영 가능 여부(`captureAvailability`)는 선택된 방의 남은 장수에서 나오는 계산값이라 따로 들고 있지 않는다.
-- **LUT(.cube)도 진입 전에 전부 등록된 상태로 들어온다.** 진입 버튼이 `PrepareCameraFiltersUseCase`에
-  `CameraFilterCatalog.register`를 넘겨 주고, 열 개 남짓을 동시에 받아 하나라도 실패하면 진입을 막는다 —
+- **LUT(.cube)도 진입 전에 전부 등록된 상태로 들어온다.** 실행 앱의 `CompositionRoot`가
+  `PrepareCameraFiltersUseCase`에 `CameraFilterCatalog.register`를 넘겨 두고, 열 개 남짓을 동시에 받아 하나라도 실패하면 진입을 막는다 —
   일부만 준비된 채로 들어가면 그 필터만 색이 안 먹는데, 사용자에게는 앱이 고장 난 것으로 보인다.
   실제 색 변환은 `CameraFilterCatalog`로 id를 LUT에 매핑해 프리뷰와 촬영본에 각각 입힌다.
 - `CameraView(store:)`는 뷰파인더에 실기기 프리뷰(`LiveCameraPreview`)를 그린다. 세션은
@@ -58,11 +56,31 @@
   기록은 기기에만 남는다(`CameraOnboardingRepository`). 상태의 `hasStartedCoachMark`는
   한 화면 수명 안에서 조회가 되풀이되는 것만 막는 별도 장치다.
 
+## 진입 준비
+
+진입 버튼은 홈의 촬영 뱃지와 방 상세의 사진 찍기 두 곳이다. 두 화면은 요청만 올리고(`delegate(.shootRequested)`),
+카메라를 띄우는 `MainFeature`가 `ShootPreparation().run(roomID:)`으로 준비한 뒤 결과를 요청 화면에 돌려준다.
+준비 재료와 규칙은 카메라 화면이 받을 것을 정하는 일이라 이 모듈에 둔다.
+
+- 조회(방 목록 · 필터 목록 → LUT)와 권한 요청을 **동시에** 건다 —
+  권한 팝업이 떠 있는 동안에도 조회가 나가서, 사용자가 허용을 누를 때쯤이면 목록이 이미 와 있다.
+  쓰는 UseCase는 `FetchShootableRoomsUseCase`(RoomDomain, `GET /rooms/shootable`) · `FetchCameraFiltersUseCase` ·
+  `PrepareCameraFiltersUseCase` · `RequestCameraPermissionUseCase`(PhotoDomain)다.
+- 묻는 권한은 **카메라뿐이다** — 촬영본은 사진첩에 저장하지 않고 업로드로만 이어진다.
+- **권한 거절이 조회 실패보다 앞선다** — 둘 다 어긋나도 사용자가 먼저 할 일은 권한 허용이다.
+- LUT를 여기서 함께 받는 이유: 카메라 화면에서 받으면 필터 띠가 한동안 반쪽으로 뜬다.
+  하나라도 실패하면 진입을 막는다 — 그 필터만 색이 안 먹는 화면은 고장으로 보인다.
+- 실패 안내 얼럿(`ShootPreparationError.alert(openSettings:)`)은 문구가 한 벌이고, 얼럿 액션 타입은
+  요청 화면마다 달라 설정 열기 액션만 받아 끼운다. 제목·버튼 문구는 임의 작성본이다 (기획 가이드 대기).
+
 ## 공개 API
 
 | 타입 | 설명 |
 | :-- | :-- |
-| `CameraFeature` | 화면 리듀서. `State(rooms:filters:selectedRoomID:…)`(방·필터는 필수 — 진입 전에 받아 넘긴다) · `Action`(`view` / `coachMarkDelayElapsed` / `minimumCaptureDisplayElapsed` / `captureCompleted` / `captureFailed` / `uploadResponse` / `delegate`(`captureFinished` · `closeRequested`) / `toastDismissed`) |
+| `CameraFeature` | 화면 리듀서. `State(entry:)` · `State(rooms:filters:selectedRoomID:…)`(방·필터는 필수 — 진입 전에 받아 넘긴다) · `Action`(`view` / `coachMarkDelayElapsed` / `minimumCaptureDisplayElapsed` / `captureCompleted` / `captureFailed` / `uploadResponse` / `delegate`(`captureFinished` · `closeRequested`) / `toastDismissed`) |
+| `CameraEntry` | 카메라를 띄우는 재료 한 벌 — 누른 방 id · 촬영 가능 방 목록 · 필터 목록. LUT는 담지 않는다(`CameraFilterCatalog`에 이미 등록돼 있다) |
+| `ShootPreparation` | 진입 준비 실행기. `init()`은 지금 의존성 컨텍스트에서 UseCase를 꺼내므로 **리듀서가 이펙트를 만들기 전에** 만든다. `run(roomID:)` → `Result<CameraEntry, ShootPreparationError>`, 취소되면 `CancellationError` |
+| `ShootPreparationError` | 준비 실패 (`cameraPermissionDenied` · `loadFailed(message:)`). `alert(openSettings:)` — 실패 안내 얼럿 |
 | `CameraFeature.CaptureProgress` | 촬영 연출의 진행 상태. 끝나는 조건 둘(`isMinimumDisplayElapsed` · `uploadedRoomID`)과 뷰파인더에 고정할 촬영본(`photoData`) |
 | `CameraView<Preview>` | 화면 뷰. `init(store:)`(실기기 프리뷰) · `init(store:preview:)`(미리보기용 슬롯) |
 | `LiveCameraPreview` | `init(store:)`가 그리는 실기기 프리뷰. 타입만 공개하고 만드는 것은 이 모듈뿐이다 |
@@ -107,6 +125,7 @@ mise exec -- tuist test CameraFeature
 
 `TestStore`로 플래시·카메라 전환·셔터(가능/불가/방 없음/서버 필터 없음 — `\.cameraCapture`를 갈아끼워 촬영 인자·성공·실패를 본다)·배율(핀치·탭·범위·문구)·진입 상태(첫 방 선택·지정 방·소진 방)·필터/방 선택(무필터 고정·중복 제거)·업로드(장수 갱신·소진 차단·실패 토스트)·토스트 수명·닫기 스와이프·온보딩 안내(뜸 후 노출·단계 진행·재노출 차단)를 검증한다.
 `CameraFilterCatalogTests`는 .cube 등록의 성공·실패를 따로 본다 — 이 반환값이 카메라 진입 여부를 가른다.
+`ShootPreparationTests`는 진입 준비의 성공 결과, 카메라 권한 거절, 조회·LUT 실패 문구, 권한 거절 우선순위를 본다.
 
 ## 데모앱
 
@@ -128,9 +147,9 @@ FlashOn·SelectRoom은 아직 인자로 띄우지 못한다 — 목록에서 들
 실기기 촬영·프리뷰는 실행 앱과 같은 코드다 — 데모도 `CameraView(store:)`로 띄워 이 모듈이 직접 찍고 그린다.
 시뮬레이터에는 카메라가 없어 프리뷰가 비어 보인다.
 
-진입 경로도 실앱과 같은 모양으로 재현한다 — `CameraEntryView`가 카메라를 띄우기 전에
-방 목록과 필터(목록·LUT)를 먼저 받고, 전부 성공했을 때만 `CameraView`로 넘어간다(실패하면 그 자리에서 알린다).
-실앱에서 홈·방 상세의 진입 버튼이 `ShootEntry`로 하는 일을 데모에서는 이 화면이 대신한다.
+진입 경로도 실앱과 같은 코드로 재현한다 — `CameraEntryView`가 카메라를 띄우기 전에 `ShootPreparation`으로
+방 목록·필터(목록·LUT)·카메라 권한을 갖추고, 전부 성공했을 때만 `CameraView`로 넘어간다(실패하면 그 자리에서 알린다).
+실앱에서 `MainFeature`가 하는 일을 데모에서는 이 화면이 대신한다. 카메라 권한은 실제 시스템 창으로 묻는다.
 
 방·필터·업로드 데이터는 `CompositionRoot`가 InMemory 구현(RoomData·PhotoData)으로 꽂는다 —
 로그인이 없어 실서버를 못 부르고, 필터 LUT는 코드에서 생성한 목 .cube 데이터로 제공한다

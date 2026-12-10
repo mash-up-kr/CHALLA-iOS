@@ -80,12 +80,11 @@ Projects/
 │  │                                        └ 커버 이미지 수정 = 방 설정의 하위 화면 (#107)
 │
 ├─ Camera/                           (폴더) 촬영  (Domain/Data 없음)
-│  ├─ CameraFeature                  (모듈) 셔터 · 플래시 · 전후면 · 장수 카운트
-│  │                                        ├ 장수 제한   → RoomDomain
-│  │                                        ├ 업로드 큐   → PhotoData (PhotoDomain UseCase 경유)
-│  │                                        └ 촬영 장치   → Core/CameraCapture
-│  └─ ShootEntry                     (모듈) 촬영 진입 준비 — 목록 · LUT · 권한을 갖춰 CameraEntry로
-│                                          └ 홈 · 방 상세의 진입 버튼이 함께 쓴다 (비-Feature 공용)
+│  └─ CameraFeature                  (모듈) 셔터 · 플래시 · 전후면 · 장수 카운트
+│                                           ├ 장수 제한   → RoomDomain
+│                                           ├ 업로드 큐   → PhotoData (PhotoDomain UseCase 경유)
+│                                           ├ 촬영 장치   → Core/CameraCapture
+│                                           └ 진입 준비   → ShootPreparation (App이 카메라를 띄우기 전에 부른다)
 │
 ├─ Photo/                            (폴더) 사진 결과
 │  ├─ PhotoDetailFeature             (모듈) 사진 상세 · 리액션 · 다운로드
@@ -251,14 +250,17 @@ camera.capture()                   // 하드웨어 작동 · 파일 생성
    참여자 + 남은 장수 + 인화 상태 + 결과 사진 그리드를 모두 흡수 →
    `RoomDetailFeature`가 가장 큼. 필요 시 내부에서 child reducer로 분리.
 
-3. **ShootEntry — 두 Feature가 함께 쓰는 진입 준비 모듈**
-   카메라 화면은 아무것도 조회하지 않으므로 진입 버튼이 목록·LUT·권한을 먼저 갖춰야 하는데,
-   그 버튼이 홈과 방 상세 두 곳이다. 피처끼리는 서로를 import 할 수 없어(규칙 3) 준비를 모듈로 뺐다.
-   Domain에 두지 않은 이유는 방(RoomDomain)과 필터·권한(PhotoDomain)을 함께 쓰는데
-   두 Domain이 서로를 모르기 때문이다 — Domain끼리 엮는 대신 그 위에 얇게 얹었다.
-   **Feature 공통 로직을 여기 모으지 말 것.** 화면 하나를 띄우기 위한 준비만 담는다.
+3. **화면을 띄우기 전의 준비 — 띄우는 쪽(App)이 한다**
+   카메라 화면은 아무것도 조회하지 않아 목록·LUT·권한을 먼저 갖춰야 하는데, 진입 버튼이 홈과 방 상세 두 곳이다.
+   두 화면은 요청(`delegate(.shootRequested)`)만 올리고, 카메라를 띄우는 `MainFeature`가 `CameraFeature`의
+   `ShootPreparation`으로 준비한 뒤 요청 화면에 결과(`shootPreparationFinished`)를 돌려준다.
+   준비 재료와 규칙은 띄울 화면이 정하는 것이라 그 화면의 모듈에 둔다.
+   예전에는 두 Feature가 함께 쓰는 보조 모듈(`ShootEntry`)이 준비를 맡았다 (#137에서 해체).
 
-   여러 Feature가 같은 방식으로 그려야 하는 UI는 이런 공용 모듈을 만들지 말고 디자인 시스템에 둔다 —
+   대가로 준비 이펙트가 요청 화면이 아니라 `MainFeature` 소유가 된다 — 요청한 화면이 스택에서 빠져도
+   TCA가 대신 취소해 주지 않으므로 `MainFeature`가 직접 취소한다.
+
+   여러 Feature가 같은 방식으로 그려야 하는 UI도 공용 모듈을 만들지 말고 디자인 시스템에 둔다 —
    서버 커버 스티커·색은 `CHALLAVectorImage` · `CHALLAColor.parsed(hex:)`로 옮겼다 (#137).
 
 4. **카메라 세션 — TCA State에 담을 수 없는 OS 자원**

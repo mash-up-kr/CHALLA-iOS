@@ -47,8 +47,8 @@
 
 | 화면 | 다음 |
 | :-- | :-- |
-| 홈 | 방 진입(목록에서 고름·방 만들기·초대 코드) → 방 상세 push / 촬영 준비 완료 → 카메라 present |
-| 방 상세 | `closeTapped` → pop / 채팅 → 채팅 push / 사진 슬롯 탭 → 사진 상세 push / 설정 → 방 설정 push / 촬영 준비 완료 → 카메라 present |
+| 홈 | 방 진입(목록에서 고름·방 만들기·초대 코드) → 방 상세 push / `shootRequested` → 촬영 준비 후 카메라 present |
+| 방 상세 | `closeTapped` → pop / 채팅 → 채팅 push / 사진 슬롯 탭 → 사진 상세 push / 설정 → 방 설정 push / `shootRequested` → 촬영 준비 후 카메라 present |
 | 카메라 (`@Presents`) | `closeRequested` → dismiss하고 드러난 화면(홈 또는 맨 위 방 상세)을 재조회 / `captureFinished` → dismiss하고 찍은 방 상세로(방금 올린 사진 강조) |
 | 사진 상세 · 채팅 | `closeRequested` → pop |
 | 방 설정 | `closeTapped` → pop / `coverEditRequested` → 커버 수정 push (인원수·커버는 스택 아래 방 상세에서 읽는다) |
@@ -65,6 +65,13 @@
   다시 보이며 재조회하는데, 그 응답이 저장보다 먼저 처리되면 옛 커버로 덮이기 때문이다. 올리는 중이던 사진은 화면과 함께 끝나 실리지 않는다.
 - 스택 안 화면은 전부 `CHALLATopNavigation`을 직접 그려 `MainView`가 시스템 바를 숨긴다. 바를 숨기면 꺼지는
   스와이프 뒤로가기는 `InteractivePopGestureEnabler`(`Sources/Main/`)가 루트에서 한 번 다시 켠다.
+- **촬영 준비는 여기서 한다** (`MainFeature+ShootEntry.swift`). 홈·방 상세는 `shootRequested`만 올리고,
+  `MainFeature`가 `CameraFeature`의 `ShootPreparation`으로 준비해 성공하면 카메라를 띄운다. 요청한 화면(`shootRequester`)에는
+  `shootPreparationFinished(alert)`로 결과를 돌려주고, 실패 얼럿은 그 화면의 Alert 타입으로 만들어 내려 보낸다.
+  - 준비 중에 다른 화면이 요청하면 앞 준비를 버리고(`cancelInFlight`) 앞 화면의 로딩을 풀어 준다.
+  - 요청한 방 상세가 스택에서 빠지면(뒤로 가기·닫기·스택 교체) 맨 끝 `Reduce`가 준비를 취소한다 —
+    이펙트가 요청 화면이 아니라 `MainFeature` 소유라 화면이 사라져도 TCA가 대신 취소해 주지 않는다.
+  - 카메라가 이미 떠 있으면 준비하지 않고 요청 화면의 로딩만 푼다 — 찍던 방·필터 선택을 덮어쓰지 않는다.
 - **카메라는 덮을 뿐 아래 화면을 지우지 않는다.** 그래서 돌아갈 곳(옛 `CameraOrigin`)을 기억하지 않는다. 대신 두 가지를 직접 챙긴다.
   - **닫은 뒤 재조회** — fullScreenCover는 아래 화면을 가린 적이 없어 그 뷰의 `.task`가 다시 돌지 않는다.
     메인을 새로 만들어 저절로 다시 조회하던 옛 방식과 같아지도록, 닫을 때 드러나는 화면에 `view(.task)`를 보낸다.
@@ -184,8 +191,9 @@ xcodebuild -workspace CHALLA.xcworkspace -scheme CHALLAApp \
 버튼과 스와이프 pop이 같음 · 이름·커버 반영 · 스와이프 저장과 실패 되돌리기)을 TestStore로 고정한다.
 `AppInviteLinkTests`는 초대 링크 분기(초대 링크 아님 무시 · 홈에서 즉시 입장 · 다른 방에서 스택 비우고 입장 ·
 메인 밖에서 메인 새로 만들어 입장 · 로그인 전 보관 → 홈 도달 후 전달)를 본다.
-`MainCameraTests`는 카메라 열기·닫기(중복 열기 무시 · 닫으면 드러난 화면 재조회 · 촬영 완료 시 찍은 방 상세로 이동 ·
-촬영 중 참여 토스트 무시 · 초대 링크로 카메라 닫기)를 본다.
+`MainShootEntryTests`는 촬영 진입(홈·방 상세에서 준비 성공 시 카메라 열기 · 실패 얼럿을 요청 화면으로 · 요청한 방 상세가 빠지면 취소 ·
+다른 화면의 요청으로 교체 · 카메라가 떠 있으면 무시)을, `MainCameraTests`는 카메라 닫기(닫으면 드러난 화면 재조회 ·
+촬영 완료 시 찍은 방 상세로 이동 · 촬영 중 참여 토스트 무시 · 초대 링크로 카메라 닫기)를 본다.
 
 스택 테스트에서 원소 id(`StackElementID`)를 `path[id: 0] = …`처럼 손으로 넣으면 테스트용 id 생성기가 그걸 모르고
 같은 번호를 다시 발급해 덮어쓴다. 초기 상태는 `append`로 쌓아 번호를 소비시키고, 새로 쌓일 원소는 다음 번호로 기대한다.
