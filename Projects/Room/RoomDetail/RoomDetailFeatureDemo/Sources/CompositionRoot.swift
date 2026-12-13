@@ -4,7 +4,7 @@ import PhotoLibrary
 import RoomDomain
 import RoomTesting
 
-/// 의존성 조립 지점 — 데모앱에서 유일하게 Data 구현체를 만드는 곳.
+/// 의존성 조립 지점 — 데모 앱에서 유일하게 Domain 인터페이스의 구현체를 고르는 곳.
 ///
 /// 방 조회는 `InMemoryRoomRepository`를 쓴다. 사진 조회는 아직 Data 구현(PhotoData)이 없어
 /// 여기서 값을 직접 만들어 넣는다 — 구현이 생기면 이 자리만 바꾸고 Feature는 손대지 않는다.
