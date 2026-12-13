@@ -27,7 +27,7 @@ Feature가 함께 쓰는 **화면 지원 모듈**(ShootEntry와 같은 위치). 
 ## 테스트 실행 방법
 
 ```bash
-xcodebuild -workspace CHALLA.xcworkspace -scheme RoomCoverUITests -destination 'platform=iOS Simulator,name=<기기>' test
+xcodebuild -workspace CHALLA.xcworkspace -scheme RoomCoverUI -destination 'platform=iOS Simulator,name=<기기>' test
 ```
 
 `RoomCoverColorTests` — hex 파싱(# 유무·대소문자·잘못된 값). 스티커 도형 파싱·캐시는 `CHALLAImageKit` 테스트가 본다.

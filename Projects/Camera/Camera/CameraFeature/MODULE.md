@@ -130,7 +130,7 @@ FlashOn·SelectRoom은 아직 인자로 띄우지 못한다 — 목록에서 들
 방 목록과 필터(목록·LUT)를 먼저 받고, 전부 성공했을 때만 `CameraView`로 넘어간다(실패하면 그 자리에서 알린다).
 실앱에서 홈·방 상세의 진입 버튼이 `ShootEntry`로 하는 일을 데모에서는 이 화면이 대신한다.
 
-방·필터·업로드 데이터는 `CompositionRoot`가 InMemory 구현(RoomData·PhotoData)으로 꽂는다 —
+방·필터·업로드 데이터는 `CompositionRoot`가 InMemory 구현(RoomTesting·PhotoData)으로 꽂는다 —
 로그인이 없어 실서버를 못 부르고, 필터 LUT는 코드에서 생성한 목 .cube 데이터로 제공한다
 (실 LUT 원본은 서버에만 있고 저장소에는 .cube 파일을 두지 않는다).
 실서버 배선은 `CHALLAApp`의 `CompositionRoot`에 이미 등록돼 있다.

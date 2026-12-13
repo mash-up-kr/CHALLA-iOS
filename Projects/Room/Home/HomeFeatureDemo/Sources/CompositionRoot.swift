@@ -1,12 +1,12 @@
 import ComposableArchitecture
 import PhotoDomain
-import RoomData // 앱 조립 지점이라 Data를 직접 import 한다 (아키텍처 규칙 2의 예외)
 import RoomDomain
+import RoomTesting
 
-/// 의존성 조립 지점 — 데모앱에서 유일하게 Data 구현체를 만드는 곳.
+/// 의존성 조립 지점 — 데모 앱에서 유일하게 Domain 인터페이스의 구현체를 고르는 곳.
 ///
-/// 서버 스펙이 없어 실 구현 대신 `InMemoryRoomRepository`를 쓴다.
-/// 스펙이 나오면 여기서 만드는 저장소만 바꾸면 되고 Feature는 손대지 않는다.
+/// 방 저장소는 RoomTesting의 `InMemoryRoomRepository`를 쓴다.
+/// 데모 앱은 서버 없이 실행하므로 서버 구현(RoomData)에 의존하지 않는다.
 enum CompositionRoot {
 
     static func registerDependencies(for screen: DemoScreen, into values: inout DependencyValues) {

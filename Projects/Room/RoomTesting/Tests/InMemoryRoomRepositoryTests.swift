@@ -1,4 +1,4 @@
-@testable import RoomData
+@testable import RoomTesting
 import Foundation
 import RoomDomain
 import Testing
@@ -234,5 +234,16 @@ struct InMemoryRoomRepositoryTests {
         await #expect(throws: RoomError.network) {
             try await repository.updateTitle(roomID: Self.joinable.id, title: "강릉 여행")
         }
+    }
+
+    @Test("촬영 중 상태의 방만 촬영 가능한 방으로 내려준다")
+    func shootableRoomsFiltersShootingRooms() async throws {
+        let repository = InMemoryRoomRepository(
+            cards: [RoomCard.previewShooting, .previewPrintWaiting, .previewPrinted]
+        )
+
+        let rooms = try await repository.shootableRooms()
+
+        #expect(rooms.map(\.id) == [RoomCard.previewShooting.id])
     }
 }

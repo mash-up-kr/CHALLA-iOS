@@ -15,7 +15,7 @@ let project = Project.makeAppProject(
     ],
     dependencies: [
         .cameraFeature, .cameraSession,
-        .roomDomain, .roomData,
+        .roomDomain, .roomTesting,
         .photoDomain, .photoData,
         .composableArchitecture
     ]

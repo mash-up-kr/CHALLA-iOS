@@ -70,6 +70,7 @@ Projects/
 │  │   ├─ Repository 인터페이스             RoomRepository · InviteGuideRepository(초대 안내 기록)
 │  │   └─ UseCases/                        FetchRooms · Create · Join · Invite · Detail · DevelopFilm · Setting
 │  ├─ RoomData                       (모듈) RoomRepository 구현 + DTO 매핑 · 초대 안내 기록(UserDefaults)
+│  ├─ RoomTesting                    (모듈) 데모·테스트 전용 — InMemory 저장소 · 샘플 데이터 (배포용 앱에는 안 들어감)
 │  ├─ RoomCreateFeature              (모듈) 방 이름 · 색상 · 필름 장수 설정
 │  ├─ RoomJoinFeature                (모듈) 초대코드 입력 · 입장
 │  ├─ RoomInviteFeature              (모듈) 초대코드 표시 · 공유
@@ -330,6 +331,10 @@ Projects/
 - **정의**: 데모앱은 그 모듈이 의존하는 실제 코드 + 필요한 Data(Mock 주입용)만 의존한다.
   Feature는 자기 Data를 직접 import 하지 않지만(규칙 2), **데모앱만은 예외로**
   Mock/실 Data를 주입해 단독 실행할 수 있게 한다. (앱 조립 지점이므로)
+  그룹에 `<그룹>Testing` 모듈(예: `RoomTesting`)이 있으면 데모앱은 Data 대신 그 모듈에 의존한다.
+  이 모듈은 데모용 InMemory 구현(서버를 부르지 않고 메모리에 데이터를 두는 저장소 구현)과 샘플 데이터를
+  Data 모듈과 분리해 담는다. 그래서 데모 코드가 배포용 앱에 들어가지 않고,
+  데모앱도 서버 구현이 쓰는 네트워크 모듈(`CHALLANetwork`)을 빌드하지 않는다.
 - **배포**: 데모앱은 원칙적으로 로컬 실행/검증용. 배포가 필요한 것은 검수앱(`CHALLADesignSystemApp`)이다.
 
 ### 배포 독립성

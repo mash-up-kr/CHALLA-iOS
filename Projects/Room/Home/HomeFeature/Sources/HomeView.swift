@@ -310,7 +310,7 @@ private enum HomeMetric {
 ///
 /// Domain의 `RoomCard.previewXxx`는 URL이 비어 있다 — 프리뷰가 네트워크 없이 즉시 떠야 해서다.
 /// 사진이 있어야 확인되는 것(낱장 스택·`+N` 오버레이·인화 대기 blur)을 보려고 여기에 따로 둔다.
-/// `RoomData`의 `RoomSamples`와 같은 시드를 쓰지만, Feature는 Data를 import하지 않아 값을 복제한다.
+/// `RoomTesting`의 `RoomSamples`와 같은 시드를 쓰지만, Feature는 데모·테스트 전용 모듈을 import하지 않아 값을 복제한다.
 /// id가 음수인 이유는 서버가 발급하지 않은 값이라는 표식 — 프리뷰(-1~-3)·샘플(-10번대)과 겹치지 않게 -20번대.
 private enum PreviewCards {
 

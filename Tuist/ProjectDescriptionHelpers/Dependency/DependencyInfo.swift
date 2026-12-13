@@ -66,6 +66,11 @@ public extension TargetDependency {
         target: "RoomData",
         path: .relativeToRoot("Projects/Room/RoomData")
     )
+    /// 테스트·데모 전용 — InMemory 구현과 샘플 데이터. 데모 앱과 테스트 타깃만 의존한다.
+    static let roomTesting = TargetDependency.project(
+        target: "RoomTesting",
+        path: .relativeToRoot("Projects/Room/RoomTesting")
+    )
     static let homeFeature = TargetDependency.project(
         target: "HomeFeature",
         path: .relativeToRoot("Projects/Room/Home/HomeFeature")

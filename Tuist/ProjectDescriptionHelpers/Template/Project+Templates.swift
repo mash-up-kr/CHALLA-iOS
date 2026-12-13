@@ -39,6 +39,12 @@ public extension Project {
             name: name,
             organizationName: Environment.organizationName,
             options: .options(
+                // 스킴은 "<모듈명>" 하나에 본체 빌드와 "<모듈명>Tests" 테스트를 함께 담는다.
+                // 테스트 타깃 이름에서 끝의 "Tests"만 떼고, 같은 이름의 본체 타깃과 한 스킴으로 묶는다.
+                // (Tuist 기본 규칙은 Testing·UITests 등도 떼어서 RoomTesting · RoomCoverUI의 테스트가 다른 스킴으로 갈라졌다)
+                automaticSchemesOptions: .enabled(
+                    targetSchemesGrouping: .byNameSuffix(build: [], test: ["Tests"], run: [])
+                ),
                 defaultKnownRegions: ["en", "ko"],
                 developmentRegion: "ko"
             ),
