@@ -179,7 +179,8 @@ UseCase가 `async`라 타이핑마다 부를 수 없어 규칙만 따로 뗀 것
 
 - **이 모듈이 의존**: `Dependencies` · `DependenciesMacros` (TCA 전이 의존, `Tuist/Package.swift` 경유)
 - **이 모듈에 의존**: `HomeFeature`·`RoomDetailFeature`·`CameraFeature`(UseCase를 `@Dependency`로 주입받음) ·
-  `RoomData`(인터페이스 구현) · 합성 루트(`CHALLAApp`·`HomeFeatureDemo`·`CameraFeatureDemo` —
+  `RoomData`(인터페이스의 서버 구현) · `RoomTesting`(인터페이스의 InMemory 구현, 데모·테스트 전용) ·
+  합성 루트(`CHALLAApp`·`HomeFeatureDemo`·`RoomDetailFeatureDemo`·`CameraFeatureDemo` —
   `.live(repository:)` 조립)
 
 ## 테스트 실행 방법

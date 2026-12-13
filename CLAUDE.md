@@ -73,6 +73,8 @@ Projects/Auth/                 # 그룹 폴더
 - `CHALLADesignSystemApp` (`Projects/UI/`) — 디자인 시스템 검수앱. DS 컴포넌트를 Variant 단위로 검수, TestFlight 별도 배포
 - `XxxFeatureDemo` (대상 Feature 모듈 **옆**, 같은 `<피처명>` 폴더 안) — 피처 데모앱. **새 Feature를 만들면 Demo 앱도 함께 만들어** Mock 데이터로 그 화면만 단독 실행·검증한다.
   데모앱은 앱 조립 지점이므로 예외적으로 Data(Mock·실 구현)를 주입할 수 있다 (규칙 2의 유일한 예외)
+  단, 데모용 InMemory 구현·샘플 데이터를 `<그룹>Testing` 모듈(예: `RoomTesting`)로 분리한 그룹은 Data 대신 그 모듈에 의존한다 —
+  데모 코드가 배포용 앱에 들어가지 않게 하기 위해서다
 
 **데모앱은 실행 인자로 진입 지점을 받는다** — `--screen <화면>` · `--state <default|loading|empty|error>`.
 시뮬레이터를 탭으로 조작할 수 없어서, 인자로 바로 띄우지 못하는 화면·상태는 UI 검증에서 확인할 수 없다.
