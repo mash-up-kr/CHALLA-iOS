@@ -148,12 +148,8 @@ HomeFeatureDemo가 보여 줄 방 목록과 초대 코드다. RoomDetailFeatureD
 ### 실행 방법
 
 ```bash
-mise exec -- tuist test RoomTestingTests
+mise exec -- tuist test RoomTesting
 ```
 
 시뮬레이터 없이 도는 Swift Testing 유닛테스트다.
-
-스킴 이름은 `RoomTesting`이 아니라 `RoomTestingTests`로 적어야 한다.
-Tuist가 이 모듈의 테스트를 `RoomTesting` 스킴에 넣지 않고 `RoomTestingTests` 스킴을 따로 만들기 때문이다.
-`tuist test RoomTesting`으로 실행하면 테스트를 하나도 돌리지 않고 성공으로 끝난다.
 CI는 `tuist test`로 바뀐 코드에 영향받는 모듈의 테스트를 돌린다. 그래서 이 모듈이나 RoomDomain이 바뀌면 이 테스트도 실행된다.
