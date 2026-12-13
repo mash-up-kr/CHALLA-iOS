@@ -17,7 +17,6 @@ let project = Project.makeModule(
     testDependencies: [
         .roomDomain, .photoDomain, .shootEntry,
         .photoLibrary, // 촬영 진입·커버 사진 선택이 묻는 사진첩 권한을 테스트가 값으로 갈아끼운다
-        .imageKit, // 모듈 타깃이 CHALLAImageKit을 쓰므로 테스트 링크에도 필요하다
         .composableArchitecture
     ]
 )
