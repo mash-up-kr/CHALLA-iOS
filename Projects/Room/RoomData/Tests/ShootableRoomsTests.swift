@@ -49,15 +49,4 @@ struct ShootableRoomsTests {
             _ = try await repository.shootableRooms()
         }
     }
-
-    @Test("InMemory 저장소는 촬영 중 상태의 방만 내려준다")
-    func inMemoryFiltersShootingRooms() async throws {
-        let repository = InMemoryRoomRepository(
-            cards: [RoomCard.previewShooting, .previewPrintWaiting, .previewPrinted]
-        )
-
-        let rooms = try await repository.shootableRooms()
-
-        #expect(rooms.map(\.id) == [RoomCard.previewShooting.id])
-    }
 }

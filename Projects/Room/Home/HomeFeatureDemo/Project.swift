@@ -11,7 +11,7 @@ let project = Project.makeAppProject(
     usesAPIEnvironment: false, // 서버 미확정 — InMemory 저장소만 쓴다
     dependencies: [
         .homeFeature, .roomDomain, .photoDomain,
-        .roomData, // 데모앱은 조립 지점이라 Data 직접 의존 허용 (아키텍처 규칙 2의 예외)
+        .roomTesting, // InMemory 저장소·샘플 데이터. 서버 구현(RoomData)은 배포용 앱만 의존한다
         .composableArchitecture
     ]
 )

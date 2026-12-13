@@ -1,8 +1,8 @@
 import ComposableArchitecture
 import PhotoDomain
 import PhotoLibrary
-import RoomData
 import RoomDomain
+import RoomTesting
 
 /// 의존성 조립 지점 — 데모앱에서 유일하게 Data 구현체를 만드는 곳.
 ///

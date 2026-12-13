@@ -1,6 +1,6 @@
 import ComposableArchitecture
 import HomeFeature
-import RoomData
+import RoomTesting
 
 /// `DemoScreen` 하나를 띄울 수 있는 스토어로 바꾼다.
 ///

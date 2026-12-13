@@ -1,7 +1,7 @@
 import ComposableArchitecture
 import PhotoDomain
-import RoomData // 앱 조립 지점이라 Data를 직접 import 한다 (아키텍처 규칙 2의 예외)
 import RoomDomain
+import RoomTesting
 
 /// 의존성 조립 지점 — 데모앱에서 유일하게 Data 구현체를 만드는 곳.
 ///
