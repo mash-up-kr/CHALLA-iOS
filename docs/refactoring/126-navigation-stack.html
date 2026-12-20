@@ -430,8 +430,8 @@ NavigationStack(path: $store.scope(state: \.path, action: \.path)) {
         <tr><td>2</td><td>방 설정 · 커버 수정을 스택으로</td><td>✅ 완료</td></tr>
         <tr><td>+</td><td>인화 완료 사진 칸이 가장자리만 눌리던 버그 수정</td><td>✅ 완료</td></tr>
         <tr><td>3</td><td>카메라 — <a href="https://github.com/mash-up-kr/CHALLA-iOS/issues/127">#127</a> 상진</td><td>✅ 완료</td></tr>
-        <tr><td>4</td><td>설정 · 프로필 편집 — <a href="https://github.com/mash-up-kr/CHALLA-iOS/issues/128">#128</a> 나희</td><td>⏳ 진행 예정</td></tr>
-        <tr><td>5~7</td><td>임시 연결 · 전환 코드 삭제, 문서 — #127 · #128 중 <b>나중에 머지하는 PR</b>이 함께</td><td>⏳</td></tr>
+        <tr><td>4</td><td>설정 · 프로필 편집 — <a href="https://github.com/mash-up-kr/CHALLA-iOS/issues/128">#128</a> 나희</td><td>✅ 완료</td></tr>
+        <tr><td>5~7</td><td>임시 연결 · 전환 코드 삭제, 문서 — #128 PR이 함께 (#127 브랜치 위에서 작업)</td><td>✅ 완료</td></tr>
       </tbody>
     </table></div>
     <p class="foot">단계 1·2: 브랜치 <code>refactor/#126-navigation-stack</code> · 커밋 17개 · 테스트 85개 통과 · 시뮬레이터 확인</p>
@@ -440,11 +440,11 @@ NavigationStack(path: $store.scope(state: \.path, action: \.path)) {
   <div class="sec">
     <h3>지금 구조</h3>
 <pre><code>AppFeature  (앱 맨 위 — 화면을 통째로 바꾼다)
-├ 스플래시 · 로그인 · 프로필 설정 · 강제 업데이트
-├ 설정 · 프로필 편집              ← 아직 옛 방식 (단계 4에서 옮길 것)
+├ 스플래시 · 로그인 · 프로필 설정 · 강제 업데이트   (페이드로 교체)
 └ main ─────────────────────────── MainFeature  (로그인 후 — 위에 쌓는다)
                                      ├ home     항상 맨 아래에 있음
                                      ├ path     [방 상세, 사진 상세 | 채팅 | 방 설정, 커버 수정]
+                                     │          [설정, 테마 | 알림 | 계정 관리 | 프로필 편집]
                                      │          위로 쌓였다가 뒤로 가면 빠짐
                                      └ camera   @Presents — 스택 위를 덮었다가 걷힘</code></pre>
   </div>
@@ -549,15 +549,15 @@ photoLayer
         <tr><td>방 이름 수정 드로어</td><td><code>@Presents</code> (방 설정 위에 뜸)</td><td>✅ 리듀서는 정석 · ⚠️ 뷰는 Bool로 손 연결</td></tr>
         <tr><td>홈 방 만들기 · 입장 드로어</td><td><code>@Presents</code></td><td>✅ 리듀서는 정석 · ⚠️ 뷰는 Bool로 손 연결</td></tr>
         <tr><td>카메라</td><td><code>@Presents</code> + <code>fullScreenCover</code> (아래에서 덮음)</td><td>✅ 완료</td></tr>
-        <tr><td><b>설정 (테마 · 알림 · 계정)</b></td><td>옛 방식 + 설정이 자기 NavigationStack을 따로 가짐</td><td>⏳ 단계 4</td></tr>
-        <tr><td><b>프로필 편집</b></td><td>옛 방식</td><td>⏳ 단계 4</td></tr>
+        <tr><td>설정 (테마 · 알림 · 계정)</td><td>스택. 설정은 하위 화면을 delegate로 요청만 한다</td><td>✅ 완료</td></tr>
+        <tr><td>프로필 편집</td><td>스택</td><td>✅ 완료</td></tr>
       </tbody>
     </table></div>
     <p class="foot">⚠️ 드로어 손 연결: 디자인 시스템 <code>challaDrawer</code>가 Bool만 받아서 <code>Binding(get: rename != nil, set: 닫힘 액션)</code>을 직접 만든다. 동작은 정상. 정석은 <code>$store.scope(state:action:)</code>를 바로 넘기는 것 — 홈 리팩토링 후보 1번(드로어에 <code>item:</code> 버전 추가)으로 별도 진행.</p>
   </div>
 
   <div class="sec">
-    <h3>남은 작업 — 단계별</h3>
+    <h3>단계별 작업 (전부 완료)</h3>
 
     <div class="box">
       <h3>단계 3 · 카메라 → <code>@Presents</code> + 전체 화면 덮기</h3>
@@ -624,7 +624,7 @@ photoLayer
       <tbody>
         <tr><td>뒤로 왔을 때 다시 불러오기</td><td>화면은 그대로, 뒤에서 조용히 재조회 (<code>.task</code> 재실행)</td><td>유지 / 처음 한 번만 조회하게 막기</td></tr>
         <tr><td>커버 수정 스와이프</td><td>스와이프 = 저장 (뒤로 버튼과 같게)</td><td>유지 / 스와이프 = 취소 / 바꾼 게 있으면 스와이프 막기 — 기획 확인</td></tr>
-        <tr><td>큰 화면 전환 효과</td><td>손으로 만든 페이드·슬라이드</td><td>SwiftUI 기본 효과로 대체 (단계 6)</td></tr>
+        <tr><td>큰 화면 전환 효과</td><td>SwiftUI 기본 <code>.transition(.opacity)</code>로 대체함 (#128)</td><td>결정됨</td></tr>
         <tr><td>드로어 연결</td><td>Bool로 손 연결</td><td><code>challaDrawer(item:)</code> 추가 (별도 이슈)</td></tr>
       </tbody>
     </table></div>
@@ -637,7 +637,6 @@ photoLayer
       <li><code>MainView</code> destination에 한 줄</li>
       <li>그 화면을 여는 delegate를 MainFeature에서 받아 <code>path.append</code></li>
       <li>닫는 delegate를 받아 <code>path.pop(from: id)</code></li>
-      <li>AppFeature의 연결 코드 삭제 → 옛 case · 포장 struct 삭제</li>
       <li><code>MainFeatureTests</code>에 열기 · 닫기 · 아래 화면 유지 테스트 추가</li>
     </ol>
   </div>

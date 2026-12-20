@@ -9,7 +9,7 @@
 
 ## 화면 전이 — 루트 교체(`AppFeature`) + 스택(`MainFeature`)
 
-화면 이동은 두 층이다 (#126 리팩토링 진행 중).
+화면 이동은 두 층이다 (#126 · #127 · #128).
 
 - **`AppFeature` — 돌아갈 일이 없는 큰 흐름만 enum으로 교체한다.** 스플래시 · 로그인 · 프로필 설정 · 강제 업데이트 ·
   메인(`.main`). 동시에 두 case가 살아 있지 않다.
@@ -19,11 +19,7 @@
   홈·방 상세가 **뒤에서 조용히 재조회**한다 (목록이 있으면 스피너 없음).
   카메라만 스택 밖에서 아래 화면을 덮는다(`@Presents var camera` + `MainView`의 `fullScreenCover`).
 
-아직 스택으로 옮기지 않은 **설정 · 프로필 편집**은 `AppFeature`의 enum 화면으로 남아 있다.
-메인에서 그리로 나가는 요청은 `AppFeature`가 `.main(...)` 액션을 엿보고 처리하고("메인에서 enum 화면으로 나가는 요청" 블록),
-돌아올 때는 `returnToMain(profile:cards:room:)`로 메인을 새로 만든다. 단계 4에서 이 화면들이 스택으로 옮겨 가면
-이 다리와 `returnToMain`은 함께 지운다. `SettingView`가 자기 `NavigationStack`을 소유해서 지금은 메인 스택에 push하지 못한다
-(`SettingFeature/MODULE.md`).
+`AppFeature`의 루트 교체는 `AppView`가 페이드로 그린다. push·pop 애니메이션과 스와이프 뒤로가기는 `NavigationStack`이 맡는다.
 
 ### `AppFeature` (루트)
 
@@ -33,26 +29,23 @@
 | (모든 화면) | 세션 만료 알림 → `login` (이미 `login`이면 무시) |
 | `login` | `loginSucceeded` → 프로필 재조회 |
 | `profileSetup` | `setupCompleted` → `main` |
-| `main` | 홈의 설정 버튼 → `setting` (그 밖의 이동은 아래 `MainFeature`) |
-| `setting` | `backRequested` → `main` / `editProfileRequested` → `profileEdit` / `signedOut`·`accountDeleted` → `login` |
-| `profileEdit` | `editCompleted` → `setting`(새 State) / `cancelled` → `setting` |
-| (로그인 후 모든 화면) | 초대 링크 수신 → 메인이면 쌓인 화면을 비우고 카메라도 닫고, 아니면 메인을 새로 만들어 홈에 입장을 맡긴다 → 성공 시 방 상세가 쌓인다 |
+| `main` | `delegate(.signedOut)`·`delegate(.accountDeleted)` → `login` (그 밖의 이동은 아래 `MainFeature`) |
+| `main` (초대 링크) | 쌓인 화면을 비우고 카메라도 닫은 뒤 홈에 입장을 맡긴다 → 성공 시 방 상세가 쌓인다 |
 | `forceUpdate` | **나가는 전이 없음** — 앱 업데이트만 가능 |
-
-`setting`·`profileEdit` 케이스는 돌아올 때 메인을 다시 만들 재료(`UserProfile`·홈 목록)를 포장 struct에
-함께 들고 있다. 편집 저장 후에는 `SettingFeature.State`를 **새로 만든다** — `onAppear`가 `profile == nil`일 때만
-조회하므로, 그래야 헤더가 바뀐 닉네임을 다시 읽는다.
 
 ### `MainFeature` (스택)
 
 | 화면 | 다음 |
 | :-- | :-- |
-| 홈 | 방 진입(목록에서 고름·방 만들기·초대 코드) → 방 상세 push / 촬영 준비 완료 → 카메라 present |
+| 홈 | 방 진입(목록에서 고름·방 만들기·초대 코드) → 방 상세 push / 설정 버튼 → 설정 push / 촬영 준비 완료 → 카메라 present |
 | 방 상세 | `closeTapped` → pop / 채팅 → 채팅 push / 사진 슬롯 탭 → 사진 상세 push / 설정 → 방 설정 push / 촬영 준비 완료 → 카메라 present |
 | 카메라 (`@Presents`) | `closeRequested` → dismiss하고 드러난 화면(홈 또는 맨 위 방 상세)을 재조회 / `captureFinished` → dismiss하고 찍은 방 상세로(방금 올린 사진 강조) |
 | 사진 상세 · 채팅 | `closeRequested` → pop |
 | 방 설정 | `closeTapped` → pop / `coverEditRequested` → 커버 수정 push (인원수·커버는 스택 아래 방 상세에서 읽는다) |
 | 커버 수정 | `closeTapped` → 저장된 커버(`savedCover`)를 아래 방 상세·홈 카드에 반영하고 pop |
+| 설정 | `backRequested` → pop / 테마·알림·계정 관리 요청 → 각 화면 push (계정 관리에는 설정이 불러 둔 프로필을 넘긴다) / `editProfileRequested` → 프로필 편집 push (지금 닉네임·사진 프리필) |
+| 테마 · 알림 · 계정 관리 | 뒤로가기는 각 화면이 `dismiss()`로 스스로 빠진다 / 계정의 `signedOut`·`accountDeleted` → 스택을 비우고 `delegate`로 `AppFeature`에 올린다 |
+| 프로필 편집 | `editCompleted` → 메인 `profile`·홈 인사말·스택 아래 설정 헤더에 반영하고 pop / `cancelled` → pop |
 | (스와이프 뒤로) | NavigationStack이 `.path(.popFrom(id:))`를 보내 `.forEach`가 뺀다 — 버튼과 같은 결과 |
 
 - **위에서 바꾼 것은 아래에 직접 알려 준다.** 아래 화면이 살아 있어 새로 만들어지지 않으므로, 방 설정의 이름 변경
@@ -63,8 +56,17 @@
   낙관 반영하고 `UpdateRoomCoverUseCase`를 부른다. 실패하면 `roomCoverSaveFailed`로 저장 전 커버로 되돌린다
   (사용자는 이미 다른 화면이라 알리지 않는다). 성공하면 `roomCoverSaved`로 **한 번 더 반영한다** — 스와이프 직후 방 상세가
   다시 보이며 재조회하는데, 그 응답이 저장보다 먼저 처리되면 옛 커버로 덮이기 때문이다. 올리는 중이던 사진은 화면과 함께 끝나 실리지 않는다.
+- **설정 흐름 규칙은 `MainFeature+Setting.swift`(`settingRules`)에 있다.** `body`가 기존 규칙(`stackRules`)과 함께
+  `CombineReducers`로 묶고 그 전체에 `.forEach`를 붙인다 — 스택 원소의 리듀서가 부모 규칙보다 먼저 돌아야
+  부모가 원소를 빼도 자식이 자기 액션을 처리한다.
+- **프로필을 편집하면 들고 있는 곳에 직접 넣는다.** `MainFeature.State.updateProfile(_:)`이 메인 `profile`,
+  홈 인사말(`nickname`·`profileImageURL`), 스택 안 설정 헤더를 한 번에 고친다. 저장된 값이 실려 오므로 재조회하지 않는다.
+- 설정의 프로필 조회가 계정 관리에 들어간 뒤 끝나면, `MainFeature`가 그 응답(`setting(.profileResponse)`)을 엿보고
+  스택 안 계정 관리에 채운다. 계정 관리는 스스로 조회하지 않는다.
 - 스택 안 화면은 전부 `CHALLATopNavigation`을 직접 그려 `MainView`가 시스템 바를 숨긴다. 바를 숨기면 꺼지는
   스와이프 뒤로가기는 `InteractivePopGestureEnabler`(`Sources/Main/`)가 루트에서 한 번 다시 켠다.
+  가장자리 스와이프와 iOS 26 화면 중간 스와이프(`interactiveContentPopGestureRecognizer`) 모두 "스택에 화면이 2개 이상일 때만" 시작한다.
+  화면 중간 스와이프는 가로 스크롤 뷰와의 충돌 판단을 시스템 delegate가 하므로, delegate를 바꾸지 않고 감싸서 조건만 더한다.
 - **카메라는 덮을 뿐 아래 화면을 지우지 않는다.** 그래서 돌아갈 곳(옛 `CameraOrigin`)을 기억하지 않는다. 대신 두 가지를 직접 챙긴다.
   - **닫은 뒤 재조회** — fullScreenCover는 아래 화면을 가린 적이 없어 그 뷰의 `.task`가 다시 돌지 않는다.
     메인을 새로 만들어 저절로 다시 조회하던 옛 방식과 같아지도록, 닫을 때 드러나는 화면에 `view(.task)`를 보낸다.
@@ -75,7 +77,7 @@
   - 참여 토스트는 카메라 cover 안에도 얹어 카메라 위에서도 보인다 (아래 "RootFeature · RootView" 절).
     카메라 프리뷰용 `@Dependency(\.cameraSession)`은 `MainView`가 읽는다.
 - 화면 하나를 스택에 추가하는 순서: `Path`에 case 1줄 → `MainView` destination 1줄 → 여는 delegate를 `MainFeature`에서
-  `append` → `AppFeature`의 다리 case 삭제 → 옛 enum case·포장 struct 삭제.
+  `append` → 닫는 delegate를 받아 `pop(from:)`.
 
 ## 초대 링크 진입 (`onOpenURL` · `PendingInviteCode`)
 

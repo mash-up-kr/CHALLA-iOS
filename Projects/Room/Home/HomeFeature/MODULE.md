@@ -35,8 +35,8 @@ App(또는 데모앱)이 쓰는 것만 열려 있다. 드로어 뷰와 내부 �
 
 - `struct HomeView: View` — `init(store:)`
 - `@Reducer struct HomeFeature`
-  - `State(nickname:profileImageURL:)` — 닉네임은 필수다. 사용자 정보를 다루는 Domain이 아직 없어
-    부모가 넣어 준다. 이슈 #33이 프로필 정본을 만들면 UseCase 주입으로 바꾼다
+  - `State(nickname:profileImageURL:)` — 인사말에 쓸 내 프로필을 부모가 넣어 준다. 두 값은 `var`라
+    프로필을 편집하면 부모(`MainFeature`)가 바꿔 넣는다 (#128)
   - `Action.Delegate` — `.roomSelected(Room)` · `.roomCreated(Room)` · `.roomJoined(Room)` · `.settingsTapped` ·
     `.cameraRequested(CameraEntry)`
   - 커버는 `RoomCard.room.cover`에 실려 온다 — 카드는 커버 사진이 있으면 대표 사진 대신 그것을,
