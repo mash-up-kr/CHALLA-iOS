@@ -5,30 +5,29 @@
 **Feature 레이어**. 설정 화면(이슈 #35)과 그 하위 화면 3종(테마 · 알림 · 계정 관리)의
 TCA Feature와 SwiftUI 뷰를 담는다.
 
-하위 화면은 별도 모듈이 아니라 **이 모듈 안의 child reducer**다. 설정 안에서 시작해 설정 안에서
-끝나고 다른 화면이 재사용하지 않아서, 모듈로 쪼개면 조립 비용만 늘어난다.
-그래서 `SettingFeature`가 `StackState<Path.State>`를 직접 소유하고 push/pop을 관리한다.
+하위 화면은 별도 모듈이 아니라 **이 모듈 안의 Feature**다. 설정에서만 열리고 다른 화면이 재사용하지 않아서,
+모듈로 쪼개면 조립 비용만 늘어난다.
 
-App에 올리는 `delegate`는 **설정 밖으로 나가야 하는 것**뿐이다 — 프로필 편집,
-뒤로가기, 그리고 앱 전체를 되돌려야 하는 로그아웃·탈퇴 완료.
-프로필 편집은 `ProfileSetupFeature`의 편집 모드이며 `CHALLAApp`이 화면을 교체해 띄운다.
+이 모듈은 **스택을 갖지 않는다.** 설정은 하위 화면(테마·알림·계정 관리)과 프로필 편집을 delegate로 요청하고,
+`CHALLAApp`의 `MainFeature`가 같은 `NavigationStack`에 쌓는다 (#128). 스택 안에 스택을 두면 SwiftUI 네비게이션이 깨진다.
+계정 관리의 로그아웃·탈퇴 완료도 `MainFeature`가 직접 받는다.
 
 `SettingData`를 import 하지 않는다 (규칙 2) — UseCase 8종을 `@Dependency`로만 꺼내 쓴다.
 
 ## 공개 API
 
-- `struct SettingFeature: Reducer` — 설정 메인 + 하위 화면 스택
+- `struct SettingFeature: Reducer` — 설정 메인
   - `State` — `profile`(원격, 실패 시 `nil`) · `theme`(`@Shared(.appTheme)`) ·
-    `isLoading`(프로필 조회 중) · `alert` · `path`
+    `isLoading`(프로필 조회 중) · `alert`
+    - `profile`은 `public var`다. 프로필을 편집하면 App이 바뀐 값을 직접 넣는다 (`onAppear`는 `profile == nil`일 때만 조회한다)
     - `themeDisplayName` — 테마 행에 표시할 값. 항상 값이 있다
   - `view(.onAppear)`은 프로필만 읽는다. 테마는 `@Shared`가 저장소를 직접 읽어 불러오는 단계가 없다
   - `Action.ViewAction` — `onAppear` · `editProfileButtonTapped` · `themeRowTapped` ·
     `notificationRowTapped` · `accountRowTapped` · `supportRowTapped` · `feedbackRowTapped` · `backButtonTapped`
-  - `Action.Delegate` — `editProfileRequested` · `backRequested` · `signedOut` · `accountDeleted`
+  - `Action.Delegate` — `editProfileRequested` · `themeRequested` · `notificationRequested` · `accountRequested` · `backRequested`.
+    행을 눌러도 상태는 바뀌지 않고 delegate만 올린다
   - 찰나 응원하기 · 피드백 보내기는 delegate가 아니라 `@Dependency(\.settingExternalLinks)`의
     주소를 `@Dependency(\.openURL)`로 직접 연다 (App이 조립할 것이 없는 외부 링크다)
-  - `@Reducer enum Path` — `.theme` · `.notification` · `.account`.
-    `public`인 이유는 데모앱이 특정 하위 화면으로 바로 진입할 때 `path`에 직접 넣기 때문이다
 - `struct ThemeFeature` — `State()`, delegate 없음
   - 고른 값을 `@Shared(.appTheme)`에 직접 쓴다. 설정 화면과 앱 루트가 같은 값을 읽으므로
     부모에게 알릴 것이 없다 (아래 "설정 저장은 누가 하나" 참고)
@@ -40,7 +39,7 @@ App에 올리는 `delegate`는 **설정 밖으로 나가야 하는 것**뿐이�
     조회 전(`systemAuthorization == nil`)에는 `false`다 — 띄웠다 사라지면 깜빡인다
   - `view(.sceneBecameActive)` — 설정 앱에 다녀온 뒤 권한을 다시 읽는다.
     뷰가 `@Environment(\.scenePhase)`로 보낸다
-- `struct AccountFeature` — `State(profile:)`, `Delegate.signedOut` · `.accountDeleted`
+- `struct AccountFeature` — `State(profile:)`, `Delegate.signedOut` · `.accountDeleted` (App의 `MainFeature`가 받는다)
   - `Drawer` — `.signOutConfirmation` · `.deleteConfirmation` · `.deleteCompleted`.
     한 번에 하나만 뜬다(모디파이어를 두 개 걸면 A를 내리는 애니메이션과 B를 올리는 애니메이션이 겹친다)
   - 로그아웃·탈퇴 모두 **진행 중에는 드로어를 유지하고 버튼만 비활성으로** 만든다.
@@ -48,9 +47,10 @@ App에 올리는 `delegate`는 **설정 밖으로 나가야 하는 것**뿐이�
   - 진행 중에는 뒤로가기도 막는다 — 나가면 TCA가 이 화면의 이펙트를 취소해
     성공도 실패도 오지 않는다
   - `isDrawerDismissable` — 딤 탭·드래그로 내릴 수 있는지. 완료 드로어와 진행 중에는 `false`
-- `struct SettingView` — `init(store:)`. `NavigationStack`을 소유하고 하위 화면 셋을 destination으로 그린다
+- `struct SettingView` — `init(store:)`. 스택을 소유하지 않는다
 - `struct ThemeView` · `struct NotificationSettingView` · `struct AccountView` — 각각 `init(store:)`.
-  `SettingView`가 직접 그리므로 App이 만들 일은 없지만, 데모앱 프리뷰·검증을 위해 `public`으로 연다
+  App의 `MainView`와 데모앱의 스택이 destination으로 그린다
+- 하위 화면 셋의 뒤로가기는 `@Dependency(\.dismiss)`로 스스로 스택에서 빠진다. 쌓는 쪽이 받을 delegate가 없다
 - `AppTheme.themeColor` (`Sources/Support/`) — `AppTheme` → 강조 색 매핑 7쌍.
   Domain은 UI를 모르고 DS는 Domain을 모르므로 둘 다 아는 이 레이어가 갖는다.
   앱 루트가 이 색으로 `CHALLATheme`을 만들어 `\.challaTheme`에 주입한다
@@ -76,15 +76,10 @@ App에 올리는 `delegate`는 **설정 밖으로 나가야 하는 것**뿐이�
 성공/실패가 `Void`라 `Result`를 못 쓰는 경우만 `~Succeeded`/`~Failed`로 나눈다
 (`AccountFeature` — `Void`는 `Equatable`이 아니다).
 
-## 네비게이션 소유권 제약
+## 데모앱
 
-`SettingView`가 `NavigationStack`을 소유한다. 따라서 **App은 이 뷰를 다른 `NavigationStack` 안으로
-push 하면 안 된다** — 중첩 `NavigationStack`은 SwiftUI에서 동작이 깨진다.
-뷰 교체 · `fullScreenCover` · 탭 중 하나로 띄운다.
-
-지금 App은 로그인 뒤 화면을 `MainFeature`의 `NavigationStack` 하나로 쌓지만, 설정만은 이 제약 때문에
-`AppFeature`의 enum 화면으로 **교체**해 띄운다. #126 단계 4에서 이 뷰의 `NavigationStack`을 걷어내고
-하위 화면(테마·알림·계정)을 메인 스택에 합칠 예정이다 — 그때 이 절과 `InteractivePopGestureEnabler`가 함께 바뀐다.
+`SettingFeatureDemo`는 데모 전용 스택(`SettingDemoFeature`)으로 설정의 delegate를 받아 하위 화면을 쌓는다.
+`--screen theme|notification|account`는 그 스택에 미리 쌓아 바로 띄운다.
 
 ### 내부 구성 (`Sources/Components/`)
 

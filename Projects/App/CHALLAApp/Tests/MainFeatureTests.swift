@@ -36,7 +36,8 @@ extension Fixture {
         _ detail: RoomDetailFeature.State = RoomDetailFeature.State(room: Fixture.card.room),
         cards: IdentifiedArrayOf<RoomCard> = [Fixture.card]
     ) -> MainFeature.State {
-        var state = MainFeature.State(profile: Fixture.profile, cards: cards)
+        var state = MainFeature.State(profile: Fixture.profile)
+        state.home.cards = cards
         state.path.append(.roomDetail(detail))
         return state
     }
@@ -112,7 +113,9 @@ struct MainFeatureTests {
             .roomSelected(Fixture.card), .roomCreated(Fixture.card), .roomJoined(Fixture.card)
         ]
         for (index, delegate) in delegates.enumerated() {
-            let store = Fixture.store(initialState: MainFeature.State(profile: Fixture.profile, cards: [Fixture.card]))
+            var state = MainFeature.State(profile: Fixture.profile)
+            state.home.cards = [Fixture.card]
+            let store = Fixture.store(initialState: state)
 
             await store.send(.home(.delegate(delegate))) {
                 $0.path[id: StackElementID(integerLiteral: index)] =
@@ -280,10 +283,8 @@ struct MainFeatureRoomSettingsTests {
     @Test("다른 방의 이름 변경은 스택의 방 상세와 홈의 다른 카드를 건드리지 않는다")
     func renameLeavesOtherRoomsAlone() async {
         let other = Room.previewPrinted
-        var initial = MainFeature.State(
-            profile: Fixture.profile,
-            cards: [Fixture.card, RoomCard(room: other, memberCount: 2, thumbnailURLs: [])]
-        )
+        var initial = MainFeature.State(profile: Fixture.profile)
+        initial.home.cards = [Fixture.card, RoomCard(room: other, memberCount: 2, thumbnailURLs: [])]
         initial.path.append(.roomDetail(RoomDetailFeature.State(room: Fixture.card.room)))
         initial.path.append(.roomSettings(RoomSettingsFeature.State(roomID: other.id, title: other.title)))
         Fixture.openRenameDrawer(in: &initial)

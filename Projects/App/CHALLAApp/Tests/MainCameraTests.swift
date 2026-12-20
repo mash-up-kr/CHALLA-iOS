@@ -56,7 +56,8 @@ extension CameraFixture {
         cards: IdentifiedArrayOf<RoomCard> = [CameraFixture.card],
         cameraPresented: Bool = false
     ) -> MainFeature.State {
-        var state = MainFeature.State(profile: CameraFixture.profile, cards: cards)
+        var state = MainFeature.State(profile: CameraFixture.profile)
+        state.home.cards = cards
         if cameraPresented {
             state.camera = CameraFixture.camera
         }

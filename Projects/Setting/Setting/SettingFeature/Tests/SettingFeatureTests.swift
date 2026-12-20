@@ -120,10 +120,6 @@ struct SettingFeatureTests {
 
         // 프로필 실패가 테마 표시값을 건드리지 않아야 한다.
         #expect(store.state.themeDisplayName == "블루베리")
-
-        await store.send(.view(.notificationRowTapped)) {
-            $0.path.append(.notification(NotificationSettingFeature.State()))
-        }
     }
 
     @Test("SettingError가 아닌 오류도 얼럿까지 도달한다 — 화면이 조용히 비어 있으면 안 된다")

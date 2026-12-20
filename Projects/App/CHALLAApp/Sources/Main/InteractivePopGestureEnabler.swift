@@ -41,13 +41,55 @@ final class PopGestureEnablingController: UIViewController, UIGestureRecognizerD
         enableInteractivePop()
     }
 
+    /// iOS 26 화면 중간 스와이프의 delegate. 제스처는 delegate를 약하게 잡아 여기서 붙들고 있는다.
+    private var contentPopDelegate: ContentPopGestureDelegate?
+
     private func enableInteractivePop() {
-        guard let gesture = navigationController?.interactivePopGestureRecognizer else { return }
-        gesture.isEnabled = true
-        gesture.delegate = self
+        guard let navigationController else { return }
+        if let gesture = navigationController.interactivePopGestureRecognizer {
+            gesture.isEnabled = true
+            gesture.delegate = self
+        }
+        if #available(iOS 26, *),
+           let gesture = navigationController.interactiveContentPopGestureRecognizer,
+           gesture.delegate !== contentPopDelegate {
+            let delegate = ContentPopGestureDelegate(navigationController: navigationController, system: gesture.delegate)
+            contentPopDelegate = delegate
+            gesture.delegate = delegate
+        }
     }
 
     func gestureRecognizerShouldBegin(_: UIGestureRecognizer) -> Bool {
         (navigationController?.viewControllers.count ?? 0) > 1
+    }
+}
+
+/// iOS 26 화면 중간 스와이프(`interactiveContentPopGestureRecognizer`)에 가장자리 스와이프와 같은 조건을 건다.
+///
+/// 가장자리 스와이프와 달리 시스템 delegate를 버리지 않는다. 화면 중간에서 시작하는 제스처라
+/// 가로 스크롤 뷰(사진 넘기기 등)와의 충돌 판단을 시스템 delegate가 맡고 있다.
+/// 여기서는 "스택에 화면이 2개 이상일 때만"을 더하고, 나머지 판단은 시스템 delegate에 넘긴다.
+private final class ContentPopGestureDelegate: NSObject, UIGestureRecognizerDelegate {
+
+    private weak var navigationController: UINavigationController?
+    private weak var system: (any UIGestureRecognizerDelegate)?
+
+    init(navigationController: UINavigationController, system: (any UIGestureRecognizerDelegate)?) {
+        self.navigationController = navigationController
+        self.system = system
+    }
+
+    func gestureRecognizerShouldBegin(_ gesture: UIGestureRecognizer) -> Bool {
+        guard (navigationController?.viewControllers.count ?? 0) > 1 else { return false }
+        return system?.gestureRecognizerShouldBegin?(gesture) ?? true
+    }
+
+    /// 이 타입이 구현하지 않은 delegate 메서드는 시스템 delegate가 받는다.
+    override func responds(to selector: Selector!) -> Bool {
+        super.responds(to: selector) || (system?.responds(to: selector) ?? false)
+    }
+
+    override func forwardingTarget(for selector: Selector!) -> Any? {
+        system?.responds(to: selector) == true ? system : nil
     }
 }

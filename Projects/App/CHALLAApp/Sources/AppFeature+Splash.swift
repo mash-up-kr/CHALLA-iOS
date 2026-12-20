@@ -2,6 +2,7 @@ import ComposableArchitecture
 import Foundation
 import LoginFeature
 import ProfileSetupFeature
+import UserDomain
 
 // MARK: - 스플래시 게이트
 
@@ -43,5 +44,45 @@ extension AppFeature {
             await send(.splashMinimumHoldFinished)
         }
         .cancellable(id: CancelID.splashHold, cancelInFlight: true)
+    }
+}
+
+// MARK: - SplashScreen
+
+public extension AppFeature {
+
+    /// 스플래시(`launching`) 화면 State — 최소 노출 시간을 지키기 위한 게이트.
+    ///
+    /// 노출이 끝나기 전에 다음 화면이 정해지면 목적지를 맡아 두고,
+    /// `splashMinimumHoldFinished`가 오는 순간 그 화면으로 전이한다.
+    @ObservableState
+    struct SplashScreen: Equatable {
+        /// 최소 노출이 이미 끝났는지. 로그인 직후 재진입처럼 다시 오래 보일 필요가 없으면 true로 시작한다.
+        public var isMinimumHoldElapsed: Bool
+        /// 최소 노출 중에 도착한 다음 화면.
+        public var pendingDestination: SplashDestination?
+
+        public init(
+            isMinimumHoldElapsed: Bool = false,
+            pendingDestination: SplashDestination? = nil
+        ) {
+            self.isMinimumHoldElapsed = isMinimumHoldElapsed
+            self.pendingDestination = pendingDestination
+        }
+    }
+
+    /// 스플래시가 끝난 뒤 이동할 화면. 화면 State는 실제로 전이하는 순간에 만든다.
+    enum SplashDestination: Equatable {
+        case forceUpdate(storeURL: URL?)
+        case login
+        case profileSetup
+        case main(UserProfile)
+
+        var isForceUpdate: Bool {
+            if case .forceUpdate = self {
+                return true
+            }
+            return false
+        }
     }
 }

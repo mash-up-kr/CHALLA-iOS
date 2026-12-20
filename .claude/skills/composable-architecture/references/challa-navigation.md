@@ -15,7 +15,7 @@ AppFeature   앱 맨 위. 돌아갈 일 없는 큰 흐름만 enum으로 교체�
 ```
 
 - `MainView`가 앱에서 **유일한** `NavigationStack`이다.
-- 아직 옮기지 않은 화면(#128 설정·프로필 편집)은 AppFeature enum에 남아 있고, 메인과는 임시 연결 코드(`returnToMain`, "메인에서 enum 화면으로 나가는 요청" 블록)로 이어져 있다.
+- 로그인 뒤 화면은 전부 `MainFeature` 안에 있다. AppFeature에는 로그인 전 흐름과 `.main`만 남았다 (#126 · #127 · #128).
 
 ## 어떤 방식으로 띄우나
 
@@ -51,7 +51,7 @@ case let .path(.element(id: id, action: .roomSettings(.delegate(.closeTapped))))
 
 ### 2. Feature 뷰 안에 `NavigationStack`을 두지 않는다
 
-스택 안에 스택이 생기면 SwiftUI 네비게이션이 깨진다. 하위 화면이 필요하면 delegate로 요청하고 MainFeature가 같은 스택에 쌓는다. (설정이 지금 자체 스택을 가진 예외 — #128에서 제거)
+스택 안에 스택이 생기면 SwiftUI 네비게이션이 깨진다. 하위 화면이 필요하면 delegate로 요청하고 MainFeature가 같은 스택에 쌓는다. 설정도 테마·알림·계정 관리를 delegate로 요청하고 MainFeature가 쌓는다 (#128).
 
 스택 안 화면은 전부 `CHALLATopNavigation`을 직접 그린다. 시스템 바는 `MainView`가 숨기고, 숨기면 꺼지는 스와이프 뒤로가기는 `InteractivePopGestureEnabler`가 루트에서 한 번 켠다. 화면마다 따로 할 일은 없다.
 
@@ -134,14 +134,33 @@ SwiftUI `.task`는 화면이 **보일 때마다** 시작하고 가려지면 취�
 
 뒤로 버튼처럼 **저장이 끝난 뒤 닫히는** 경로는 해당 없다.
 
+### 9. 규칙을 여러 Reduce로 나누면 `.forEach`는 묶음 전체에 붙인다
+
+```swift
+// ❌ .forEach가 settingRules에만 붙는다 — stackRules가 원소 리듀서보다 먼저 돌아 원소를 뺀다
+Reduce { ... }   // stackRules
+settingRules
+    .forEach(\.path, action: \.path)
+
+// ✅ 묶은 뒤 붙인다
+CombineReducers {
+    stackRules
+    settingRules
+}
+.forEach(\.path, action: \.path)
+```
+
+`.forEach`는 바로 앞 리듀서 하나만 감싸고, 감싼 리듀서보다 원소 리듀서를 먼저 돌린다.
+감싸지 못한 규칙이 `pop`·`removeAll`을 하면 원소 리듀서가 돌 때 원소가 없어
+"received an action for a missing element"로 테스트가 실패한다.
+
 ## 화면 하나를 스택으로 옮기는 순서
 
 1. `MainFeature.Path`에 case 한 줄
 2. `MainView` destination switch에 한 줄
 3. 그 화면을 여는 delegate를 MainFeature에서 받아 `path.append`
 4. 닫는 delegate를 받아 `path.pop(from: id)` (닫을 때 읽을 값이 있으면 규칙 5)
-5. AppFeature의 연결 코드 삭제 → 옛 enum case · 포장 struct 삭제 (자기 PR에서)
-6. `MainFeatureTests`에 열기 · 닫기 · "아래 화면 그대로" 테스트
+5. `MainFeatureTests`에 열기 · 닫기 · "아래 화면 그대로" 테스트
 
 커밋은 "새 것을 옆에 추가 → 연결을 하나씩 옮김 → 아무도 안 쓰게 된 옛 것 삭제" 순서로, 커밋마다 빌드·테스트가 통과하게 나눈다.
 

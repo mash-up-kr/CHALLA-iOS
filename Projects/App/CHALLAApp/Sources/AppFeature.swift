@@ -5,9 +5,7 @@ import Foundation
 import HomeFeature
 import LoginFeature
 import ProfileSetupFeature
-import RoomDetailFeature
 import RoomDomain
-import SettingFeature
 import UserDomain
 
 /// 앱 루트 리듀서 — 진입할 때마다 내 프로필을 조회해 첫 화면을 고르고, 각 화면이 끝나면 다음 화면으로 넘긴다.
@@ -19,15 +17,12 @@ public struct AppFeature {
     /// 앱의 큰 흐름 단계. 동시에 두 화면이 살아 있을 수 없으므로 enum으로 못 박는다.
     ///
     /// 로그인 뒤 화면은 `.main` 하나가 맡는다 — 홈 위에 화면을 쌓는 방식이라 이전 화면이 살아 있다.
-    /// 아직 enum 교체로 남은 화면(설정·프로필 편집)은 단계 4에서 `.main` 안으로 옮긴다.
     @ObservableState
     public enum State: Equatable {
         case launching(SplashScreen)
         case login(LoginFeature.State)
         case profileSetup(ProfileSetupFeature.State)
         case main(MainFeature.State)
-        case setting(SettingScreen)
-        case profileEdit(ProfileEditScreen)
 
         /// 강제 업데이트. 여기서 나가는 전이는 없다 — 앱을 지우거나 업데이트해야 끝난다.
         /// `storeURL`은 버전 체크 응답에 실려 온 스토어 주소 — '확인'이 연다 (nil이면 아무 것도 안 한다).
@@ -41,26 +36,19 @@ public struct AppFeature {
             case .login: return .login
             case .profileSetup: return .profileSetup
             case .main: return .main
-            case .setting: return .setting
-            case .profileEdit: return .profileEdit
             case .forceUpdate: return .forceUpdate
             }
         }
 
-        /// 현재 화면이 들고 있는 내 프로필. 로그인 전 화면(스플래시·로그인·프로필 설정·강제 업데이트)에는
-        /// 없다 — 초대 링크가 왔을 때 "지금 입장할 수 있는 상태인가"의 판별값.
+        /// 내 프로필. 로그인 뒤 화면(`.main`)에만 있다 — 초대 링크·참여 토스트가
+        /// "지금 입장할 수 있는 상태인가"를 판별할 때 쓴다.
         public var profile: UserProfile? {
-            switch self {
-            case .launching, .login, .profileSetup, .forceUpdate: return nil
-            case let .main(main): return main.profile
-            case let .setting(screen): return screen.profile
-            case let .profileEdit(screen): return screen.profile
-            }
+            guard case let .main(main) = self else { return nil }
+            return main.profile
         }
 
         public enum ScreenID: Equatable, Sendable {
             case launching, login, profileSetup, main
-            case setting, profileEdit
             case forceUpdate
         }
     }
@@ -75,8 +63,6 @@ public struct AppFeature {
         case login(LoginFeature.Action)
         case profileSetup(ProfileSetupFeature.Action)
         case main(MainFeature.Action)
-        case setting(SettingFeature.Action)
-        case profileEdit(ProfileSetupFeature.Action)
 
         /// 버전 체크 결과. 실패는 여기 오기 전에 `.notRequired`로 접힌다 (fail-open).
         case updateCheckResponse(AppUpdateRequirement)
@@ -84,9 +70,6 @@ public struct AppFeature {
         case splashMinimumHoldFinished
         /// 강제 업데이트 알럿의 '확인'.
         case forceUpdateConfirmTapped
-        /// 엣지 스와이프 pop 제스처 완료. 자식의 뒤로가기 delegate와 같은 곳으로 되돌린다.
-        case popGestureCompleted
-
         /// 유니버설 링크로 열렸다 — 초대 링크면 입장을 잇는다.
         case inviteLinkOpened(URL)
 
@@ -121,17 +104,6 @@ public struct AppFeature {
             }
             .ifCaseLet(\.main, action: \.main) {
                 MainFeature()
-            }
-            // 래퍼(SettingScreen·ProfileEditScreen)를 한 겹 벗겨 자식 리듀서에 넘긴다.
-            .ifCaseLet(\.setting, action: \.setting) {
-                Scope(state: \.setting, action: \.self) {
-                    SettingFeature()
-                }
-            }
-            .ifCaseLet(\.profileEdit, action: \.profileEdit) {
-                Scope(state: \.edit, action: \.self) {
-                    ProfileSetupFeature()
-                }
             }
     }
 }
@@ -180,17 +152,13 @@ extension AppFeature {
             case let .inviteLinkOpened(url):
                 guard let code = InviteLink.code(from: url) else { return .none }
                 // 로그인 전이면 보관한다 — 홈에 도달하는 시점(프로필 조회 성공·프로필 설정 완료)이 꺼내 쓴다.
-                guard let profile = state.profile else {
+                guard case var .main(main) = state else {
                     return .run { [pendingInviteCode] _ in pendingInviteCode.store(code) }
                 }
-                // 어느 화면에 있었든 홈으로 돌아가 입장을 맡긴다 — 성공 반영도 실패 얼럿도 홈의 것을 쓴다.
-                if case var .main(main) = state {
-                    // 쌓인 화면을 비우면 홈이다. 홈은 살아 있으니 새로 만들지 않는다.
-                    main.path.removeAll()
-                    state = .main(main)
-                } else {
-                    state = Self.returnToMain(profile: profile, cards: [])
-                }
+                // 어느 화면에 있었든 홈에서 입장을 잇는다 — 성공 반영도 실패 얼럿도 홈의 것을 쓴다.
+                // 쌓인 화면을 비우면 홈이다. 홈은 살아 있으니 새로 만들지 않는다.
+                main.path.removeAll()
+                state = .main(main)
                 return .send(.main(.home(.inviteCodeReceived(code))))
 
             case .sessionRestored(.restored):
@@ -242,89 +210,20 @@ extension AppFeature {
                 state = .main(MainFeature.State(profile: profile))
                 return deliverPendingInviteCode()
 
-            // MARK: - 메인(홈·스택)에서 enum 화면으로 나가는 요청
-
-            //
-            // 홈의 delegate 중 Main이 스스로 처리하지 못하는 것 — 목적지가 아직 enum 화면이라서다.
-            // 단계 4에서 목적지가 Main의 path로 옮겨 가면 이 블록은 MainFeature로 내려간다.
-
-            case .main(.home(.delegate(.settingsTapped))):
-                guard case let .main(main) = state else { return .none }
-                state = .setting(SettingScreen(profile: main.profile, homeCards: main.home.cards))
-                return .none
-
             case let .openRoomRequested(room):
-                // 로그인 전 화면에는 프로필이 없어 만들 화면도 없다. 촬영 중인지는 메인이 판단한다.
-                guard let profile = state.currentProfile else { return .none }
-                if case .main = state {
-                    return .send(.main(.roomOpenRequested(room)))
-                }
-                state = Self.returnToMain(profile: profile, cards: [], room: room)
-                return .none
+                // 로그인 전 화면에는 열 곳이 없다. 촬영 중인지는 메인이 판단한다.
+                guard case .main = state else { return .none }
+                return .send(.main(.roomOpenRequested(room)))
 
-            // MARK: - 설정 delegate
+            // MARK: - 메인에서 로그인으로
 
-            case .setting(.delegate(.backRequested)):
-                guard case let .setting(screen) = state else { return .none }
-                state = Self.returnToMain(profile: screen.profile, cards: screen.homeCards)
-                return .none
-
-            case .setting(.delegate(.editProfileRequested)):
-                guard case let .setting(screen) = state else { return .none }
-                state = .profileEdit(
-                    ProfileEditScreen(profile: screen.profile, homeCards: screen.homeCards)
-                )
-                return .none
-
-            case .setting(.delegate(.signedOut)), .setting(.delegate(.accountDeleted)):
+            case .main(.delegate(.signedOut)), .main(.delegate(.accountDeleted)):
                 state = .login(LoginFeature.State())
                 return .none
 
-            // MARK: - 프로필 편집 delegate
-
-            case let .profileEdit(.delegate(.editCompleted(profile))):
-                // 설정 State를 새로 만들어 헤더가 바뀐 닉네임을 다시 읽게 한다
-                // (`onAppear`가 `profile == nil`일 때만 조회한다).
-                guard case let .profileEdit(screen) = state else { return .none }
-                state = .setting(SettingScreen(profile: profile, homeCards: screen.homeCards))
-                return .none
-
-            case .profileEdit(.delegate(.cancelled)):
-                guard case let .profileEdit(screen) = state else { return .none }
-                state = .setting(SettingScreen(profile: screen.profile, homeCards: screen.homeCards))
-                return .none
-
-            // MARK: - 인터랙티브 pop
-
-            case .popGestureCompleted:
-                return popCurrentScreen(&state)
-
-            case .login, .profileSetup, .main,
-                 .setting, .profileEdit:
+            case .login, .profileSetup, .main:
                 return .none
             }
         }
-    }
-}
-
-// MARK: - 메인 복귀 (단계 2~4까지의 임시 브리지)
-
-extension AppFeature {
-
-    /// 옛 enum 화면(설정·프로필 편집)에서 메인으로 돌아간다. 메인은 통째로 새로 만들어진다 —
-    /// 지금까지의 enum 교체와 같은 동작이라 재조회도 같은 시점에 일어난다.
-    ///
-    /// `room`을 주면 그 방 상세를 홈 위에 한 장 쌓은 채로 돌아간다 (참여 토스트로 방을 열 때).
-    /// 단계 4가 끝나면 이 함수를 부르는 곳이 없어져 함께 지운다.
-    static func returnToMain(
-        profile: UserProfile,
-        cards: IdentifiedArrayOf<RoomCard>,
-        room: Room? = nil
-    ) -> State {
-        var path = StackState<MainFeature.Path.State>()
-        if let room {
-            path.append(.roomDetail(RoomDetailFeature.State(room: room)))
-        }
-        return .main(MainFeature.State(profile: profile, cards: cards, path: path))
     }
 }
