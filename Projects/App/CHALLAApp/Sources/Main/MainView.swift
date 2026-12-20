@@ -4,7 +4,9 @@ import ChatRoomFeature
 import ComposableArchitecture
 import HomeFeature
 import PhotoDetailFeature
+import ProfileSetupFeature
 import RoomDetailFeature
+import SettingFeature
 import SwiftUI
 
 /// 로그인 뒤 화면. 앱에서 유일한 `NavigationStack` — 홈이 루트, 나머지는 `path`에 쌓인 순서대로.
@@ -42,6 +44,16 @@ struct MainView: View {
                     RoomSettingsView(store: store)
                 case let .roomCoverEdit(store):
                     RoomCoverEditView(store: store)
+                case let .setting(store):
+                    SettingView(store: store)
+                case let .theme(store):
+                    ThemeView(store: store)
+                case let .notification(store):
+                    NotificationSettingView(store: store)
+                case let .account(store):
+                    AccountView(store: store)
+                case let .profileEdit(store):
+                    ProfileSetupView(store: store)
                 }
             }
             .toolbar(.hidden, for: .navigationBar)

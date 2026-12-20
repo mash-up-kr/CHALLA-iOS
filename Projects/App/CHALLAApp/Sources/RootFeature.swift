@@ -32,17 +32,12 @@ public struct RootFeature {
 
         /// 참여 구독 대상 = 홈이 이미 받아 둔 방 목록. 이 값을 쓰려고 목록을 따로 조회하지 않는다.
         ///
-        /// 홈이 아닌 화면에서는 지금 구독 중인 값을 그대로 돌려준다 —
-        /// 화면을 옮겼다고 구독을 끊으면 다른 화면에서 알림을 못 받는다.
+        /// 로그인 뒤 화면은 전부 `.main` 안에 있고 홈은 그 맨 아래에 항상 살아 있다.
         var subscribableRooms: [Room] {
             // 로그인 전 화면에서는 비운다. 로그아웃 뒤에도 이전 계정의 방을 듣고 있으면
             // 그 계정의 참여 토스트가 로그인 화면 위에 뜬다.
-            guard app.currentProfile != nil else { return [] }
-            // 홈은 `.main` 안에 항상 살아 있다. 그 밖의 화면(설정·프로필 편집)에서는 지금 구독 중인 값을 그대로 쓴다.
-            guard case let .main(main) = app else { return subscribedRooms }
-            // 설정에서 돌아오면 메인이 새로 만들어져 목록이 잠깐 비어 있다 (단계 4까지).
-            // 그때 구독을 끊으면 돌아올 때마다 전체 재구독이 돌고, 그 틈에 온 이벤트를 놓친다.
-            //
+            guard case let .main(main) = app else { return [] }
+            // 첫 조회가 끝나기 전 빈 목록으로 구독을 끊지 않는다.
             // 조회가 끝난 뒤의 빈 목록은 다르다. 마지막 방을 나간 경우라
             // 그대로 두면 이제 내 방이 아닌 곳의 참여 토스트를 계속 받는다.
             guard main.home.loadState == .loaded || !main.home.cards.isEmpty else {
@@ -111,7 +106,7 @@ public struct RootFeature {
                     state.roomEventRetryCount = 0
                     // 내가 들어간 것을 나에게 알리지 않는다.
                     // 사용자 단위 주소로 오므로 내 참여도 나에게 온다.
-                    if let profile = state.app.currentProfile, joined.isMe(userID: profile.id) {
+                    if let profile = state.app.profile, joined.isMe(userID: profile.id) {
                         return .none
                     }
                     // 같은 참여가 두 번 오면 한 번만 띄운다.

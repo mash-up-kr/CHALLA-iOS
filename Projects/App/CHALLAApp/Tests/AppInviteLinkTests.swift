@@ -5,6 +5,7 @@ import HomeFeature
 import ProfileSetupFeature
 import RoomDetailFeature
 import RoomDomain
+import SettingFeature
 import Testing
 import UserDomain
 
@@ -77,12 +78,11 @@ struct AppInviteLinkTests {
         #expect(store.state.main?.path.count == 1)
     }
 
-    /// 설정은 아직 메인 밖의 enum 화면이다 — 메인을 새로 만들어 홈에 입장을 맡긴다 (단계 4까지).
-    @Test("메인 밖 화면(설정)에서 링크를 받으면 메인을 새로 만들어 입장한다")
-    func joinsFromOutsideMain() async throws {
-        let store = TestStore(
-            initialState: AppFeature.State.setting(AppFeature.SettingScreen(profile: Self.profile))
-        ) {
+    @Test("설정이 쌓여 있어도 스택을 비우고 홈에서 입장한다")
+    func joinsFromSetting() async throws {
+        var main = MainFeature.State(profile: Self.profile)
+        main.path.append(.setting(SettingFeature.State()))
+        let store = TestStore(initialState: AppFeature.State.main(main)) {
             AppFeature()
         } withDependencies: {
             $0.joinRoomUseCase = JoinRoomUseCase(run: { _ in Self.card })
@@ -93,6 +93,7 @@ struct AppInviteLinkTests {
         await store.receive(\.main.home.delegate.roomJoined)
 
         #expect(Self.topRoomID(of: store.state) == Self.card.id)
+        #expect(store.state.main?.path.count == 1)
     }
 
     @Test("프로필 설정을 마친 신규 사용자도 보관된 링크로 입장한다")

@@ -6,8 +6,10 @@ import Foundation
 import HomeFeature
 import PhotoDetailFeature
 import PhotoDomain
+import ProfileSetupFeature
 import RoomDetailFeature
 import RoomDomain
+import SettingFeature
 import ShootEntry
 import UserDomain
 
@@ -17,8 +19,7 @@ import UserDomain
 /// `AppFeature`가 enum으로 화면을 "교체"하던 것과 달리 이전 화면이 살아 있다.
 /// 뒤로 갈 때 홈·방 상세를 다시 만들지 않으므로, 그러기 위해 profile·cards를 실어 나를 필요도 없다.
 ///
-/// 아직 enum 교체로 남아 있는 화면(설정·프로필 편집)은
-/// `AppFeature`가 이 리듀서의 Action을 엿보고 처리한다 — 단계 4에서 이쪽으로 옮겨 온다.
+/// 설정 흐름(설정·테마·알림·계정·프로필 편집) 규칙은 `MainFeature+Setting.swift`에 있다.
 @Reducer
 public struct MainFeature {
 
@@ -32,6 +33,11 @@ public struct MainFeature {
         case chat(ChatRoomFeature)
         case roomSettings(RoomSettingsFeature)
         case roomCoverEdit(RoomCoverEditFeature)
+        case setting(SettingFeature)
+        case theme(ThemeFeature)
+        case notification(NotificationSettingFeature)
+        case account(AccountFeature)
+        case profileEdit(ProfileSetupFeature)
     }
 
     // MARK: - State
@@ -48,20 +54,12 @@ public struct MainFeature {
         /// 스택과 무관하게 덮는 카메라. 닫으면 열었던 화면(홈·방 상세)이 그대로 드러난다.
         @Presents public var camera: LiveCameraFeature.State?
 
-        /// `cards`는 옛 enum 화면(설정·프로필 편집)에서 돌아올 때 직전 목록을 시딩하는 값 —
-        /// 재조회가 끝나기 전에도 홈이 비어 보이지 않게 한다. 단계 4가 끝나면 쓸 곳이 없다.
-        public init(
-            profile: UserProfile,
-            cards: IdentifiedArrayOf<RoomCard> = [],
-            path: StackState<Path.State> = StackState()
-        ) {
+        public init(profile: UserProfile, path: StackState<Path.State> = StackState()) {
             self.profile = profile
-            var home = HomeFeature.State(
+            home = HomeFeature.State(
                 nickname: profile.nickname ?? "",
                 profileImageURL: profile.imageURL
             )
-            home.cards = cards
-            self.home = home
             self.path = path
         }
     }
@@ -80,6 +78,14 @@ public struct MainFeature {
         case roomCoverSaveFailed(roomID: Room.ID, previousCover: RoomCover)
         /// 스와이프로 닫으며 맡긴 커버 저장이 성공했다 — 그사이 재조회가 옛 커버로 덮었을 수 있어 한 번 더 끼운다.
         case roomCoverSaved(roomID: Room.ID, cover: RoomCover)
+
+        /// 메인 밖(AppFeature)이 처리할 일. 로그인 화면으로 돌아가는 것만 있다.
+        public enum Delegate: Equatable, Sendable {
+            case signedOut
+            case accountDeleted
+        }
+
+        case delegate(Delegate)
     }
 
     // MARK: - Init
@@ -97,6 +103,21 @@ public struct MainFeature {
         Scope(state: \.home, action: \.home) {
             HomeFeature()
         }
+        // 스택 원소의 리듀서가 부모 규칙보다 먼저 돌아야 한다 — 부모 규칙이 원소를 빼도 자식이 자기 액션을 처리할 수 있다.
+        // 그래서 규칙 묶음 전체에 `.forEach`를 붙인다.
+        CombineReducers {
+            stackRules
+            settingRules
+        }
+        // 스택의 각 원소에 해당 Feature를 실행한다. 원소의 id로 찾아 포장을 벗기고 자식 리듀서를 돌린다.
+        .forEach(\.path, action: \.path)
+        .ifLet(\.$camera, action: \.camera) {
+            LiveCameraFeature()
+        }
+    }
+
+    /// 홈·방 상세·사진 상세·채팅·방 설정·커버 수정·카메라 규칙.
+    private var stackRules: some ReducerOf<Self> {
         Reduce { state, action in
             switch action {
 
@@ -252,15 +273,10 @@ public struct MainFeature {
                 state.updateRoom(id: roomID) { $0.withCover(previousCover) }
                 return .none
 
-            // 홈의 설정 요청은 아직 AppFeature가 enum 교체로 처리한다.
-            case .home, .path, .camera:
+            // 설정 흐름은 `settingRules`가 처리한다.
+            case .home, .path, .camera, .delegate:
                 return .none
             }
-        }
-        // 스택의 각 원소에 해당 Feature를 실행한다. 원소의 id로 찾아 포장을 벗기고 자식 리듀서를 돌린다.
-        .forEach(\.path, action: \.path)
-        .ifLet(\.$camera, action: \.camera) {
-            LiveCameraFeature()
         }
     }
 }

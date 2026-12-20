@@ -15,10 +15,9 @@ public struct HomeFeature {
 
     @ObservableState
     public struct State: Equatable {
-        /// 빈 상태 인사말에 쓴다. 사용자 정보 Domain이 아직 없어 부모가 넣어 준다.
-        /// TODO: 이슈 #33이 프로필을 만들면 UseCase 주입으로 바꾼다.
-        public let nickname: String
-        public let profileImageURL: URL?
+        /// 인사말에 쓰는 내 프로필. 부모가 넣어 주고, 프로필을 편집하면 부모가 바꿔 넣는다.
+        public var nickname: String
+        public var profileImageURL: URL?
 
         public var cards: IdentifiedArrayOf<RoomCard> = []
         public var loadState: LoadState = .notRequested
